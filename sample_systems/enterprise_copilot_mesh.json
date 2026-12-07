@@ -1,0 +1,168 @@
+{
+  "architecture_id": "arch-enterprise-copilot-mesh",
+  "name": "Enterprise Copilot Mesh (Sample Reference Architecture)",
+  "version": "1.0.0",
+  "description": "Reference multi-agent enterprise architecture for structural graph, trust-boundary, blast-radius, and sensitive-data flow analysis.",
+  "nodes": [
+    {
+      "id": "api-gateway",
+      "name": "API Gateway",
+      "type": "api",
+      "trust_level": "low",
+      "permissions": ["tls:terminate", "jwt:verify", "rate:limit", "ingress:sanitize"],
+      "metadata": {
+        "zone": "TZ-01 Ingress",
+        "exposure": "external"
+      }
+    },
+    {
+      "id": "orchestrator",
+      "name": "Orchestrator",
+      "type": "orchestrator",
+      "trust_level": "privileged",
+      "permissions": ["agent:delegate", "policy:enforce", "trace:emit", "halt:circuit_break"],
+      "metadata": {
+        "zone": "TZ-01 Control Plane",
+        "runtime": "planner-core"
+      }
+    },
+    {
+      "id": "llm-core",
+      "name": "LLM",
+      "type": "llm",
+      "trust_level": "high",
+      "permissions": ["inference:stream", "tool_schema:validate"],
+      "metadata": {
+        "zone": "TZ-01 Control Plane",
+        "deployment": "private-endpoint"
+      }
+    },
+    {
+      "id": "research-agent",
+      "name": "Research Agent",
+      "type": "agent",
+      "trust_level": "medium",
+      "permissions": ["vector:read", "web:fetch_sandbox", "summary:write"],
+      "metadata": {
+        "zone": "TZ-02 Agent Mesh",
+        "sandbox": "isolated-container"
+      }
+    },
+    {
+      "id": "support-agent",
+      "name": "Support Agent",
+      "type": "agent",
+      "trust_level": "medium",
+      "permissions": ["customer_db:read_masked", "ticket:reply", "external_tools:sync"],
+      "metadata": {
+        "zone": "TZ-02 Agent Mesh",
+        "sandbox": "isolated-container"
+      }
+    },
+    {
+      "id": "vector-db",
+      "name": "Vector Database",
+      "type": "vector_database",
+      "trust_level": "high",
+      "permissions": ["namespace:tenant_isolated", "embedding:query"],
+      "metadata": {
+        "zone": "TZ-03 Data Store",
+        "encryption_at_rest": true
+      }
+    },
+    {
+      "id": "customer-db",
+      "name": "Customer Database",
+      "type": "database",
+      "trust_level": "privileged",
+      "permissions": ["sql:read_only", "pii:tokenized_view"],
+      "metadata": {
+        "zone": "TZ-03 Restricted Data",
+        "contains_pii": true
+      }
+    },
+    {
+      "id": "external-tools",
+      "name": "External Tools",
+      "type": "external_tool",
+      "trust_level": "untrusted",
+      "permissions": ["webhook:allowlist_only", "ticket_sync:outbound"],
+      "metadata": {
+        "zone": "TZ-03 Egress",
+        "egress": true
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source": "api-gateway",
+      "target": "orchestrator",
+      "relationship": "forwards_authenticated_request",
+      "data_classification": "internal",
+      "trust_boundary_crossing": true
+    },
+    {
+      "source": "orchestrator",
+      "target": "llm-core",
+      "relationship": "invokes_reasoning_inference",
+      "data_classification": "confidential",
+      "trust_boundary_crossing": false
+    },
+    {
+      "source": "orchestrator",
+      "target": "research-agent",
+      "relationship": "delegates_research_task",
+      "data_classification": "internal",
+      "trust_boundary_crossing": true
+    },
+    {
+      "source": "orchestrator",
+      "target": "support-agent",
+      "relationship": "delegates_support_ticket",
+      "data_classification": "pii",
+      "trust_boundary_crossing": true
+    },
+    {
+      "source": "research-agent",
+      "target": "vector-db",
+      "relationship": "queries_semantic_context",
+      "data_classification": "confidential",
+      "trust_boundary_crossing": true
+    },
+    {
+      "source": "research-agent",
+      "target": "external-tools",
+      "relationship": "executes_external_lookup",
+      "data_classification": "public",
+      "trust_boundary_crossing": true
+    },
+    {
+      "source": "support-agent",
+      "target": "customer-db",
+      "relationship": "reads_masked_customer_record",
+      "data_classification": "pii",
+      "trust_boundary_crossing": true
+    },
+    {
+      "source": "support-agent",
+      "target": "vector-db",
+      "relationship": "retrieves_runbook_snippets",
+      "data_classification": "internal",
+      "trust_boundary_crossing": true
+    },
+    {
+      "source": "support-agent",
+      "target": "external-tools",
+      "relationship": "syncs_ticket_status_webhook",
+      "data_classification": "confidential",
+      "trust_boundary_crossing": true
+    },
+    {
+      "source": "llm-core",
+      "target": "vector-db",
+      "relationship": "reads_prompt_policy_embeddings",
+      "data_classification": "secret",
+      "trust_boundary_crossing": false
+    }
+  ]
+}
