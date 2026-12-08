@@ -99,3 +99,13 @@ def test_backup_prometheus_alerts_scrape_and_alloy_collection() -> None:
     assert "nexus-ai-backup" in alloy_cfg
     assert "backup_ops" in alloy_cfg
     assert "AGE-SECRET-KEY-" in alloy_cfg
+
+
+def test_backup_dockerfile_upgrades_alpine_and_removes_privilege_drop_helpers() -> None:
+    """Backup image must patch Alpine OS packages and strip unused gosu/su-exec binaries from base image."""
+    dockerfile_txt = (REPO_ROOT / "backup" / "Dockerfile").read_text(encoding="utf-8")
+    assert "FROM postgres:16-alpine" in dockerfile_txt
+    assert "apk update" in dockerfile_txt
+    assert "apk upgrade --no-cache" in dockerfile_txt
+    assert "rm -f /usr/local/bin/gosu /usr/local/bin/su-exec" in dockerfile_txt
+    assert "USER 10002:10002" in dockerfile_txt

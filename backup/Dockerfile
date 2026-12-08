@@ -1,6 +1,11 @@
 FROM postgres:16-alpine
 
-RUN apk add --no-cache age rclone python3 tzdata ca-certificates \
+# Patch base OS packages and remove unused PostgreSQL server privilege-drop helpers (container runs strictly as 10002:10002)
+RUN apk update \
+    && apk upgrade --no-cache \
+    && apk add --no-cache age rclone python3 tzdata ca-certificates \
+    && rm -f /usr/local/bin/gosu /usr/local/bin/su-exec \
+    && rm -rf /var/cache/apk/* \
     && addgroup -S -g 10002 backup \
     && adduser -S -u 10002 -G backup backup \
     && mkdir -p /backups /app /etc/nexus-backup \
