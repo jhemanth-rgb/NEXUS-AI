@@ -147,12 +147,12 @@ export function Sidebar({
             {expanded && (
               <div className="min-w-0">
                 <div className="font-mono text-[10px] font-semibold tracking-[0.1em] text-[#EAF0FF]">
-                  {simulationActive ? 'SIMULATION ACTIVE' : 'DEMO TELEMETRY'}
+                  {simulationActive ? 'SIMULATION ACTIVE' : 'BACKEND ENGINE'}
                 </div>
                 <div className="truncate text-[10px] text-[#AAB6D6]/80">
                   {simulationActive
-                    ? 'Local counterfactual run'
-                    : 'Illustrative sandbox data'}
+                    ? 'WhatIf counterfactual delta'
+                    : 'NetworkX + SQLite live'}
                 </div>
               </div>
             )}

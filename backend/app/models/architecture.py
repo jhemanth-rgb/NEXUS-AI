@@ -2,9 +2,68 @@
 
 from __future__ import annotations
 
+import json
+import math
+import re
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
+
+from app.core.config import settings
+
+_IDENTIFIER_RE = re.compile(r"^[A-Za-z0-9._:/-]+$")
+
+
+def _validate_metadata_structure(
+    value: Any,
+    *,
+    depth: int,
+    max_depth: int,
+    counter: list[int],
+    max_keys: int,
+) -> None:
+    """Recursively enforce depth, key/element budget, and JSON-safe primitives on metadata."""
+    if depth > max_depth:
+        raise ValueError(f"metadata nesting depth exceeds maximum allowed ({max_depth}).")
+    if isinstance(value, dict):
+        for k, v in value.items():
+            if not isinstance(k, str) or not k.strip():
+                raise ValueError("metadata keys must be non-empty strings.")
+            if len(k) > settings.max_id_length:
+                raise ValueError(
+                    f"metadata key length exceeds maximum allowed ({settings.max_id_length})."
+                )
+            counter[0] += 1
+            if counter[0] > max_keys:
+                raise ValueError(
+                    f"metadata entry count exceeds maximum allowed ({max_keys})."
+                )
+            _validate_metadata_structure(
+                v,
+                depth=depth + 1,
+                max_depth=max_depth,
+                counter=counter,
+                max_keys=max_keys,
+            )
+    elif isinstance(value, list):
+        for item in value:
+            counter[0] += 1
+            if counter[0] > max_keys:
+                raise ValueError(
+                    f"metadata entry count exceeds maximum allowed ({max_keys})."
+                )
+            _validate_metadata_structure(
+                item,
+                depth=depth + 1,
+                max_depth=max_depth,
+                counter=counter,
+                max_keys=max_keys,
+            )
+    elif isinstance(value, float):
+        if not math.isfinite(value):
+            raise ValueError("metadata numeric values must be finite.")
+    elif not isinstance(value, (str, int, bool, type(None))):
+        raise ValueError("metadata values must be JSON-compatible primitives, lists, or objects.")
 
 NodeType = Literal[
     "orchestrator",
@@ -40,13 +99,73 @@ class ArchitectureNode(BaseModel):
         description="Optional structural or deployment metadata.",
     )
 
-    @field_validator("id", "name")
+    @field_validator("id")
     @classmethod
-    def reject_blank_strings(cls, value: str) -> str:
+    def validate_node_id(cls, value: str) -> str:
         stripped = value.strip()
         if not stripped:
             raise ValueError("Field must not be empty or whitespace only.")
+        max_len = settings.max_id_length
+        if len(stripped) > max_len:
+            raise ValueError(f"Node id exceeds maximum length ({max_len}).")
+        if not _IDENTIFIER_RE.fullmatch(stripped):
+            raise ValueError(
+                "Node id may contain only alphanumeric characters and '._:/-'."
+            )
         return stripped
+
+    @field_validator("name")
+    @classmethod
+    def validate_node_name(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("Field must not be empty or whitespace only.")
+        max_len = settings.max_name_length
+        if len(stripped) > max_len:
+            raise ValueError(f"Node name exceeds maximum length ({max_len}).")
+        return stripped
+
+    @field_validator("permissions")
+    @classmethod
+    def validate_permissions(cls, value: list[str]) -> list[str]:
+        max_count = settings.max_node_permissions
+        if len(value) > max_count:
+            raise ValueError(
+                f"Node permissions count ({len(value)}) exceeds maximum allowed ({max_count})."
+            )
+        max_perm_len = settings.max_permission_length
+        cleaned: list[str] = []
+        for item in value:
+            perm = item.strip()
+            if not perm:
+                raise ValueError("Permission entries must not be empty or whitespace only.")
+            if len(perm) > max_perm_len:
+                raise ValueError(
+                    f"Permission entry exceeds maximum length ({max_perm_len})."
+                )
+            cleaned.append(perm)
+        return cleaned
+
+    @field_validator("metadata")
+    @classmethod
+    def validate_metadata(cls, value: dict[str, Any]) -> dict[str, Any]:
+        _validate_metadata_structure(
+            value,
+            depth=1,
+            max_depth=settings.max_metadata_depth,
+            counter=[0],
+            max_keys=settings.max_metadata_keys,
+        )
+        try:
+            encoded = json.dumps(value, separators=(",", ":"), allow_nan=False).encode("utf-8")
+        except (TypeError, ValueError) as exc:
+            raise ValueError("metadata must be finite, valid JSON.") from exc
+        max_bytes = settings.max_metadata_bytes
+        if len(encoded) > max_bytes:
+            raise ValueError(
+                f"Node metadata serialized size ({len(encoded)} bytes) exceeds maximum ({max_bytes} bytes)."
+            )
+        return value
 
 
 class ArchitectureEdge(BaseModel):
@@ -64,12 +183,26 @@ class ArchitectureEdge(BaseModel):
         description="Whether this edge crosses a declared trust boundary.",
     )
 
-    @field_validator("source", "target", "relationship")
+    @field_validator("source", "target")
     @classmethod
-    def reject_blank_edge_strings(cls, value: str) -> str:
+    def validate_edge_endpoints(cls, value: str) -> str:
         stripped = value.strip()
         if not stripped:
             raise ValueError("Edge field must not be empty or whitespace only.")
+        max_len = settings.max_id_length
+        if len(stripped) > max_len:
+            raise ValueError(f"Edge node reference exceeds maximum length ({max_len}).")
+        return stripped
+
+    @field_validator("relationship")
+    @classmethod
+    def validate_edge_relationship(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("Edge field must not be empty or whitespace only.")
+        max_len = settings.max_relationship_length
+        if len(stripped) > max_len:
+            raise ValueError(f"Edge relationship exceeds maximum length ({max_len}).")
         return stripped
 
 
@@ -94,16 +227,64 @@ class ArchitectureSchema(BaseModel):
         description="Directed edges connecting architecture nodes.",
     )
 
-    @field_validator("architecture_id", "name", "version")
+    @field_validator("architecture_id")
     @classmethod
-    def reject_blank_arch_strings(cls, value: str) -> str:
+    def validate_architecture_id(cls, value: str) -> str:
         stripped = value.strip()
         if not stripped:
             raise ValueError("Field must not be empty or whitespace only.")
+        max_len = settings.max_id_length
+        if len(stripped) > max_len:
+            raise ValueError(f"architecture_id exceeds maximum length ({max_len}).")
+        if not _IDENTIFIER_RE.fullmatch(stripped):
+            raise ValueError(
+                "architecture_id may contain only alphanumeric characters and '._:/-'."
+            )
+        return stripped
+
+    @field_validator("name")
+    @classmethod
+    def validate_architecture_name(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("Field must not be empty or whitespace only.")
+        max_len = settings.max_name_length
+        if len(stripped) > max_len:
+            raise ValueError(f"Architecture name exceeds maximum length ({max_len}).")
+        return stripped
+
+    @field_validator("version")
+    @classmethod
+    def validate_version(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("Field must not be empty or whitespace only.")
+        if len(stripped) > 32:
+            raise ValueError("Architecture version exceeds maximum length (32).")
+        return stripped
+
+    @field_validator("description")
+    @classmethod
+    def validate_description(cls, value: str) -> str:
+        stripped = value.strip()
+        max_len = settings.max_description_length
+        if len(stripped) > max_len:
+            raise ValueError(f"Architecture description exceeds maximum length ({max_len}).")
         return stripped
 
     @model_validator(mode="after")
     def validate_graph_integrity(self) -> ArchitectureSchema:
+        max_nodes = settings.max_arch_nodes
+        if len(self.nodes) > max_nodes:
+            raise ValueError(
+                f"Architecture node count ({len(self.nodes)}) exceeds maximum allowed ({max_nodes})."
+            )
+        max_edges = settings.max_arch_edges
+        if len(self.edges) > max_edges:
+            raise ValueError(
+                f"Architecture edge count ({len(self.edges)}) exceeds maximum allowed ({max_edges})."
+            )
+
         seen_ids: set[str] = set()
         duplicate_ids: list[str] = []
 
@@ -113,7 +294,7 @@ class ArchitectureSchema(BaseModel):
             seen_ids.add(node.id)
 
         if duplicate_ids:
-            unique_dups = sorted(set(duplicate_ids))
+            unique_dups = sorted(set(duplicate_ids))[:5]
             raise ValueError(f"Duplicate node IDs are not permitted: {unique_dups}")
 
         invalid_references: list[str] = []
@@ -124,9 +305,13 @@ class ArchitectureSchema(BaseModel):
                 invalid_references.append(f"edges[{idx}].target='{edge.target}'")
 
         if invalid_references:
-            raise ValueError(
-                f"Edges reference unknown node IDs: {', '.join(invalid_references)}"
+            sample = ", ".join(invalid_references[:5])
+            suffix = (
+                f" (and {len(invalid_references) - 5} more)"
+                if len(invalid_references) > 5
+                else ""
             )
+            raise ValueError(f"Edges reference unknown node IDs: {sample}{suffix}")
 
         return self
 
@@ -138,6 +323,17 @@ class HealthResponse(BaseModel):
     service: str
     version: str
     graph_engine: str
+
+
+class ReadinessResponse(BaseModel):
+    """Sanitized dependency and schema readiness status payload."""
+
+    status: Literal["ready", "unready"]
+    database: Literal["ok", "unavailable", "schema_incompatible"]
+    schema_version: int | None = None
+    rate_limit_backend: str
+    redis: Literal["ok", "unavailable", "not_configured"]
+    detail: str | None = None
 
 
 class ValidationResponse(BaseModel):

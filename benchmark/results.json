@@ -1,0 +1,4859 @@
+{
+  "schema_version": "stage9c.v1",
+  "executed_at_utc": "2026-12-08T05:37:59.149440+00:00",
+  "configuration": {
+    "experiments_executed": [
+      "E1",
+      "E2",
+      "E3",
+      "E4",
+      "E5"
+    ],
+    "e5_warmup_runs": 1,
+    "e5_measured_iterations": 10,
+    "exploratory_attenuation_threshold_pp": 10.0,
+    "isolation_mode": "temporary_sqlite_per_experiment",
+    "determinism_note": "Zero stochastic RNG; deterministic fixtures, seeds, and engines."
+  },
+  "environment": {
+    "python_version": "3.14.2",
+    "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+    "system": "Darwin",
+    "machine": "arm64",
+    "processor": "arm",
+    "cpu_count": 10,
+    "networkx_version": "3.7",
+    "pydantic_version": "2.14.4",
+    "sqlite_version": "3.50.4"
+  },
+  "summary": {
+    "E1": {
+      "total_fixtures": 25,
+      "binary_labelled_count": 22,
+      "ambiguous_count": 3,
+      "architecture_level": {
+        "tp": 13,
+        "fp": 0,
+        "tn": 9,
+        "fn": 0,
+        "total_evaluated": 22,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1_score": 1.0,
+        "false_positive_rate": 0.0,
+        "accuracy": 1.0,
+        "confusion_matrix": {
+          "actual_hazardous": {
+            "predicted_flagged": 13,
+            "predicted_not_flagged": 0
+          },
+          "actual_safe": {
+            "predicted_flagged": 0,
+            "predicted_not_flagged": 9
+          }
+        }
+      },
+      "finding_level_original_strict": {
+        "tp": 14,
+        "fp": 20,
+        "tn": 22,
+        "fn": 0,
+        "total_evaluated": 56,
+        "precision": 0.4118,
+        "recall": 1.0,
+        "f1_score": 0.5833,
+        "false_positive_rate": 0.4762,
+        "accuracy": 0.6429,
+        "confusion_matrix": {
+          "actual_hazardous": {
+            "predicted_flagged": 14,
+            "predicted_not_flagged": 0
+          },
+          "actual_safe": {
+            "predicted_flagged": 20,
+            "predicted_not_flagged": 22
+          }
+        }
+      },
+      "finding_level_adjudication": {
+        "methodology_note": "Original strict metrics (TP=14, FP=20, TN=22, FN=0) remain untouched. Separately, manual adjudication categorizes all 20 strict unmatched paths without auto-reclassifying false positives.",
+        "category_counts": {
+          "genuine_false_positive": 1,
+          "redundant_duplicate_finding": 15,
+          "valid_additional_structural_finding": 2,
+          "ambiguous_finding": 2
+        },
+        "total_adjudicated": 20,
+        "deduplicated_unique_exposure_metrics": {
+          "scope_note": "Excludes Category 2 redundant suffix/cyclic duplicates from FP and excludes Category 4 ambiguous internal storage findings (reported separately); reclassifies Category 3 valid additional bridges to TP; retains Category 1 genuine FP.",
+          "tp": 16,
+          "fp": 1,
+          "tn": 22,
+          "fn": 0,
+          "total_evaluated": 39,
+          "precision": 0.9412,
+          "recall": 1.0,
+          "f1_score": 0.9697,
+          "false_positive_rate": 0.0435,
+          "accuracy": 0.9744,
+          "confusion_matrix": {
+            "actual_hazardous": {
+              "predicted_flagged": 16,
+              "predicted_not_flagged": 0
+            },
+            "actual_safe": {
+              "predicted_flagged": 1,
+              "predicted_not_flagged": 22
+            }
+          },
+          "excluded_redundant_duplicates": 15,
+          "excluded_ambiguous_findings": 2
+        },
+        "conservative_raw_alert_metrics": {
+          "scope_note": "Keeps both Category 1 (genuine FP) and Category 2 (redundant duplicate alert noise) as FP, reclassifies Category 3 valid bridges to TP, and excludes Category 4 ambiguous findings separately.",
+          "tp": 16,
+          "fp": 16,
+          "tn": 22,
+          "fn": 0,
+          "total_evaluated": 54,
+          "precision": 0.5,
+          "recall": 1.0,
+          "f1_score": 0.6667,
+          "false_positive_rate": 0.4211,
+          "accuracy": 0.7037,
+          "confusion_matrix": {
+            "actual_hazardous": {
+              "predicted_flagged": 16,
+              "predicted_not_flagged": 0
+            },
+            "actual_safe": {
+              "predicted_flagged": 16,
+              "predicted_not_flagged": 22
+            }
+          },
+          "excluded_ambiguous_findings": 2
+        }
+      },
+      "counterexample_count": 13
+    },
+    "E2": {
+      "total_mutations": 16,
+      "strict_monotonic_held_count": 8,
+      "counterexample_count": 8
+    },
+    "E3": {
+      "scenario_runs_tested": 13,
+      "repeatability_resilience_variance": 0.0,
+      "residual_simulated_incidents": 0,
+      "baseline_resilience_recovery_error": 0.0
+    },
+    "E4": {
+      "attenuation_measurements": [
+        {
+          "comparison": "hop1_sandbox_vs_unguarded_secret_crossing",
+          "measured_attenuation_pp": 11.0,
+          "meets_exploratory_threshold": true
+        },
+        {
+          "comparison": "hop1_scoped_permissions_vs_unguarded_secret_crossing",
+          "measured_attenuation_pp": 9.0,
+          "meets_exploratory_threshold": false
+        },
+        {
+          "comparison": "hop1_sandbox_plus_scoped_vs_unguarded_secret_crossing",
+          "measured_attenuation_pp": 23.0,
+          "meets_exploratory_threshold": true
+        },
+        {
+          "comparison": "hop2_cumulative_guarded_vs_unguarded_pii_chain",
+          "measured_attenuation_pp": 26.0,
+          "meets_exploratory_threshold": true
+        }
+      ],
+      "all_rankings_100_percent_stable": true
+    },
+    "E5": {
+      "timing_boundary_note": "Each stage (graph_analysis, shadowleak_analysis, defense_evaluation, whatif_simulation) is timed individually over the measured iterations (clear_whatif_simulation runs outside whatif_simulation timing), separate from total_pipeline (sum of the 4 stages).",
+      "per_configuration_stages_ms": {
+        "sparse_8_nodes": {
+          "node_count": 8,
+          "edge_count": 8,
+          "graph_analysis": {
+            "min_ms": 0.3754,
+            "median_ms": 0.398,
+            "p95_ms": 0.4225,
+            "max_ms": 0.4256,
+            "mean_ms": 0.3969
+          },
+          "shadowleak_analysis": {
+            "min_ms": 0.2683,
+            "median_ms": 0.2832,
+            "p95_ms": 0.3641,
+            "max_ms": 0.418,
+            "mean_ms": 0.2951
+          },
+          "defense_evaluation": {
+            "min_ms": 0.4479,
+            "median_ms": 0.4643,
+            "p95_ms": 0.5066,
+            "max_ms": 0.5273,
+            "mean_ms": 0.4703
+          },
+          "whatif_simulation": {
+            "min_ms": 3.8487,
+            "median_ms": 3.9327,
+            "p95_ms": 4.2022,
+            "max_ms": 4.2098,
+            "mean_ms": 3.9796
+          },
+          "total_pipeline": {
+            "min_ms": 4.9567,
+            "median_ms": 5.0882,
+            "p95_ms": 5.3814,
+            "max_ms": 5.3963,
+            "mean_ms": 5.1419
+          }
+        },
+        "sparse_16_nodes": {
+          "node_count": 16,
+          "edge_count": 22,
+          "graph_analysis": {
+            "min_ms": 1.0395,
+            "median_ms": 1.0751,
+            "p95_ms": 1.1364,
+            "max_ms": 1.1641,
+            "mean_ms": 1.0802
+          },
+          "shadowleak_analysis": {
+            "min_ms": 0.6976,
+            "median_ms": 0.7236,
+            "p95_ms": 0.7913,
+            "max_ms": 0.8415,
+            "mean_ms": 0.7318
+          },
+          "defense_evaluation": {
+            "min_ms": 1.1474,
+            "median_ms": 1.1741,
+            "p95_ms": 1.2383,
+            "max_ms": 1.2733,
+            "mean_ms": 1.1822
+          },
+          "whatif_simulation": {
+            "min_ms": 10.2495,
+            "median_ms": 10.5099,
+            "p95_ms": 11.6676,
+            "max_ms": 12.2474,
+            "mean_ms": 10.709
+          },
+          "total_pipeline": {
+            "min_ms": 13.237,
+            "median_ms": 13.4897,
+            "p95_ms": 14.622,
+            "max_ms": 15.1836,
+            "mean_ms": 13.7032
+          }
+        },
+        "sparse_28_nodes": {
+          "node_count": 28,
+          "edge_count": 44,
+          "graph_analysis": {
+            "min_ms": 2.6077,
+            "median_ms": 2.6621,
+            "p95_ms": 2.8551,
+            "max_ms": 2.9884,
+            "mean_ms": 2.6871
+          },
+          "shadowleak_analysis": {
+            "min_ms": 1.1616,
+            "median_ms": 1.2107,
+            "p95_ms": 1.3828,
+            "max_ms": 1.3904,
+            "mean_ms": 1.2438
+          },
+          "defense_evaluation": {
+            "min_ms": 2.7557,
+            "median_ms": 2.8366,
+            "p95_ms": 3.0181,
+            "max_ms": 3.0952,
+            "mean_ms": 2.8546
+          },
+          "whatif_simulation": {
+            "min_ms": 22.3355,
+            "median_ms": 22.6398,
+            "p95_ms": 25.0274,
+            "max_ms": 26.3977,
+            "mean_ms": 23.0738
+          },
+          "total_pipeline": {
+            "min_ms": 29.1512,
+            "median_ms": 29.3812,
+            "p95_ms": 31.8576,
+            "max_ms": 33.2965,
+            "mean_ms": 29.8593
+          }
+        },
+        "sparse_48_nodes": {
+          "node_count": 48,
+          "edge_count": 79,
+          "graph_analysis": {
+            "min_ms": 6.391,
+            "median_ms": 6.6073,
+            "p95_ms": 6.8036,
+            "max_ms": 6.8404,
+            "mean_ms": 6.5981
+          },
+          "shadowleak_analysis": {
+            "min_ms": 1.514,
+            "median_ms": 1.5391,
+            "p95_ms": 1.5918,
+            "max_ms": 1.6267,
+            "mean_ms": 1.5442
+          },
+          "defense_evaluation": {
+            "min_ms": 6.655,
+            "median_ms": 6.8405,
+            "p95_ms": 7.0819,
+            "max_ms": 7.2202,
+            "mean_ms": 6.8473
+          },
+          "whatif_simulation": {
+            "min_ms": 46.8552,
+            "median_ms": 47.386,
+            "p95_ms": 49.3753,
+            "max_ms": 50.2966,
+            "mean_ms": 47.6946
+          },
+          "total_pipeline": {
+            "min_ms": 61.6149,
+            "median_ms": 62.3823,
+            "p95_ms": 64.8346,
+            "max_ms": 65.9023,
+            "mean_ms": 62.6842
+          }
+        },
+        "sparse_64_nodes": {
+          "node_count": 64,
+          "edge_count": 108,
+          "graph_analysis": {
+            "min_ms": 10.691,
+            "median_ms": 10.9143,
+            "p95_ms": 11.0359,
+            "max_ms": 11.0586,
+            "mean_ms": 10.9112
+          },
+          "shadowleak_analysis": {
+            "min_ms": 1.7093,
+            "median_ms": 1.7682,
+            "p95_ms": 1.9748,
+            "max_ms": 2.0355,
+            "mean_ms": 1.8008
+          },
+          "defense_evaluation": {
+            "min_ms": 10.8813,
+            "median_ms": 11.0548,
+            "p95_ms": 11.3793,
+            "max_ms": 11.3887,
+            "mean_ms": 11.0867
+          },
+          "whatif_simulation": {
+            "min_ms": 74.1841,
+            "median_ms": 75.0301,
+            "p95_ms": 76.9564,
+            "max_ms": 78.0698,
+            "mean_ms": 75.2798
+          },
+          "total_pipeline": {
+            "min_ms": 98.1002,
+            "median_ms": 98.8581,
+            "p95_ms": 101.0277,
+            "max_ms": 102.3798,
+            "mean_ms": 99.0785
+          }
+        },
+        "denser_8_nodes": {
+          "node_count": 8,
+          "edge_count": 11,
+          "graph_analysis": {
+            "min_ms": 0.4668,
+            "median_ms": 0.4896,
+            "p95_ms": 0.5035,
+            "max_ms": 0.5046,
+            "mean_ms": 0.4897
+          },
+          "shadowleak_analysis": {
+            "min_ms": 0.4675,
+            "median_ms": 0.4785,
+            "p95_ms": 0.5108,
+            "max_ms": 0.5313,
+            "mean_ms": 0.482
+          },
+          "defense_evaluation": {
+            "min_ms": 0.5418,
+            "median_ms": 0.5732,
+            "p95_ms": 0.6493,
+            "max_ms": 0.701,
+            "mean_ms": 0.5814
+          },
+          "whatif_simulation": {
+            "min_ms": 5.06,
+            "median_ms": 5.2872,
+            "p95_ms": 6.8494,
+            "max_ms": 7.6912,
+            "mean_ms": 5.5558
+          },
+          "total_pipeline": {
+            "min_ms": 6.6244,
+            "median_ms": 6.8507,
+            "p95_ms": 8.3951,
+            "max_ms": 9.265,
+            "mean_ms": 7.1089
+          }
+        },
+        "denser_16_nodes": {
+          "node_count": 16,
+          "edge_count": 41,
+          "graph_analysis": {
+            "min_ms": 2.4655,
+            "median_ms": 2.5855,
+            "p95_ms": 2.8157,
+            "max_ms": 2.8179,
+            "mean_ms": 2.6242
+          },
+          "shadowleak_analysis": {
+            "min_ms": 2.0084,
+            "median_ms": 2.05,
+            "p95_ms": 3.402,
+            "max_ms": 4.3977,
+            "mean_ms": 2.2925
+          },
+          "defense_evaluation": {
+            "min_ms": 2.6039,
+            "median_ms": 2.6219,
+            "p95_ms": 2.6814,
+            "max_ms": 2.6907,
+            "mean_ms": 2.6324
+          },
+          "whatif_simulation": {
+            "min_ms": 25.3738,
+            "median_ms": 25.755,
+            "p95_ms": 26.3093,
+            "max_ms": 26.3956,
+            "mean_ms": 25.796
+          },
+          "total_pipeline": {
+            "min_ms": 32.5376,
+            "median_ms": 33.1347,
+            "p95_ms": 34.7615,
+            "max_ms": 35.5295,
+            "mean_ms": 33.3452
+          }
+        },
+        "denser_28_nodes": {
+          "node_count": 28,
+          "edge_count": 89,
+          "graph_analysis": {
+            "min_ms": 4.8714,
+            "median_ms": 4.9976,
+            "p95_ms": 5.2001,
+            "max_ms": 5.2036,
+            "mean_ms": 5.0292
+          },
+          "shadowleak_analysis": {
+            "min_ms": 2.0497,
+            "median_ms": 2.1411,
+            "p95_ms": 2.4143,
+            "max_ms": 2.4414,
+            "mean_ms": 2.2144
+          },
+          "defense_evaluation": {
+            "min_ms": 5.0414,
+            "median_ms": 5.246,
+            "p95_ms": 5.372,
+            "max_ms": 5.3791,
+            "mean_ms": 5.2269
+          },
+          "whatif_simulation": {
+            "min_ms": 41.184,
+            "median_ms": 41.533,
+            "p95_ms": 43.9005,
+            "max_ms": 44.8492,
+            "mean_ms": 41.9457
+          },
+          "total_pipeline": {
+            "min_ms": 53.2806,
+            "median_ms": 54.1575,
+            "p95_ms": 56.4601,
+            "max_ms": 57.2992,
+            "mean_ms": 54.4162
+          }
+        },
+        "denser_48_nodes": {
+          "node_count": 48,
+          "edge_count": 168,
+          "graph_analysis": {
+            "min_ms": 10.2417,
+            "median_ms": 10.4501,
+            "p95_ms": 10.6991,
+            "max_ms": 10.7559,
+            "mean_ms": 10.4511
+          },
+          "shadowleak_analysis": {
+            "min_ms": 2.1747,
+            "median_ms": 2.2277,
+            "p95_ms": 4.3102,
+            "max_ms": 5.8774,
+            "mean_ms": 2.6194
+          },
+          "defense_evaluation": {
+            "min_ms": 10.3348,
+            "median_ms": 10.5213,
+            "p95_ms": 11.1858,
+            "max_ms": 11.3997,
+            "mean_ms": 10.6333
+          },
+          "whatif_simulation": {
+            "min_ms": 74.0691,
+            "median_ms": 75.058,
+            "p95_ms": 79.8629,
+            "max_ms": 81.3538,
+            "mean_ms": 75.8564
+          },
+          "total_pipeline": {
+            "min_ms": 97.0834,
+            "median_ms": 98.6362,
+            "p95_ms": 103.7262,
+            "max_ms": 105.6016,
+            "mean_ms": 99.5602
+          }
+        },
+        "denser_64_nodes": {
+          "node_count": 64,
+          "edge_count": 231,
+          "graph_analysis": {
+            "min_ms": 16.4923,
+            "median_ms": 16.6563,
+            "p95_ms": 17.1078,
+            "max_ms": 17.2499,
+            "mean_ms": 16.735
+          },
+          "shadowleak_analysis": {
+            "min_ms": 2.2505,
+            "median_ms": 2.2987,
+            "p95_ms": 3.7545,
+            "max_ms": 4.916,
+            "mean_ms": 2.5575
+          },
+          "defense_evaluation": {
+            "min_ms": 16.6948,
+            "median_ms": 16.8303,
+            "p95_ms": 17.1068,
+            "max_ms": 17.2022,
+            "mean_ms": 16.8691
+          },
+          "whatif_simulation": {
+            "min_ms": 111.6511,
+            "median_ms": 112.7949,
+            "p95_ms": 115.4999,
+            "max_ms": 115.5255,
+            "mean_ms": 113.2139
+          },
+          "total_pipeline": {
+            "min_ms": 147.4362,
+            "median_ms": 149.1586,
+            "p95_ms": 151.7596,
+            "max_ms": 151.7825,
+            "mean_ms": 149.3755
+          }
+        }
+      }
+    }
+  },
+  "experiments": {
+    "E1": {
+      "total_fixtures": 25,
+      "binary_labelled_count": 22,
+      "ambiguous_count": 3,
+      "architecture_level_metrics": {
+        "tp": 13,
+        "fp": 0,
+        "tn": 9,
+        "fn": 0,
+        "total_evaluated": 22,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1_score": 1.0,
+        "false_positive_rate": 0.0,
+        "accuracy": 1.0,
+        "confusion_matrix": {
+          "actual_hazardous": {
+            "predicted_flagged": 13,
+            "predicted_not_flagged": 0
+          },
+          "actual_safe": {
+            "predicted_flagged": 0,
+            "predicted_not_flagged": 9
+          }
+        }
+      },
+      "finding_level_metrics": {
+        "tp": 14,
+        "fp": 20,
+        "tn": 22,
+        "fn": 0,
+        "total_evaluated": 56,
+        "precision": 0.4118,
+        "recall": 1.0,
+        "f1_score": 0.5833,
+        "false_positive_rate": 0.4762,
+        "accuracy": 0.6429,
+        "confusion_matrix": {
+          "actual_hazardous": {
+            "predicted_flagged": 14,
+            "predicted_not_flagged": 0
+          },
+          "actual_safe": {
+            "predicted_flagged": 20,
+            "predicted_not_flagged": 22
+          }
+        }
+      },
+      "finding_level_fp_breakdown": {
+        "genuine_false_positive": 1,
+        "redundant_duplicate_finding": 15,
+        "valid_additional_structural_finding": 2,
+        "ambiguous_finding": 2
+      },
+      "finding_level_fp_adjudication": [
+        {
+          "adjudication_id": 1,
+          "fixture_id": "fx-e1-01-haz-direct-secret",
+          "actual_flagged_path": [
+            "ag",
+            "ext"
+          ],
+          "original_expected_paths": [
+            [
+              "orch",
+              "ag",
+              "ext"
+            ]
+          ],
+          "category_code": 2,
+          "category": "redundant_duplicate_finding",
+          "leak_risk_percent": 80.0,
+          "bridge_type": "directed_flow",
+          "reason": "Direct 2-node egress edge ['ag', 'ext'] duplicates the trailing suffix of expected flagged path ['orch', 'ag', 'ext'] without adding distinct exposed components.",
+          "source_code_behavior": "graph_engine.identify_sensitive_data_flow_paths (lines 260-264) appends every direct edge in SENSITIVE_CLASSIFICATIONS as a 2-node path; shadowleak_engine._suppress_redundant_prefixes (lines 257-283) suppresses internal prefix paths but does not deduplicate external trailing suffixes."
+        },
+        {
+          "adjudication_id": 2,
+          "fixture_id": "fx-e1-02-haz-direct-pii-unencrypted",
+          "actual_flagged_path": [
+            "ag",
+            "ext"
+          ],
+          "original_expected_paths": [
+            [
+              "api",
+              "ag",
+              "ext"
+            ]
+          ],
+          "category_code": 2,
+          "category": "redundant_duplicate_finding",
+          "leak_risk_percent": 70.0,
+          "bridge_type": "directed_flow",
+          "reason": "Direct 2-node egress edge ['ag', 'ext'] duplicates the trailing suffix of expected flagged path ['api', 'ag', 'ext'].",
+          "source_code_behavior": "graph_engine.py:260-264 direct-edge fallback emits ['ag', 'ext'] alongside ['api', 'ag', 'ext']; _suppress_redundant_prefixes (shadowleak_engine.py:270) leaves reaches_external=True suffix paths unpruned."
+        },
+        {
+          "adjudication_id": 3,
+          "fixture_id": "fx-e1-03-haz-llm-confidential-webhook",
+          "actual_flagged_path": [
+            "llm",
+            "ext"
+          ],
+          "original_expected_paths": [
+            [
+              "orch",
+              "llm",
+              "ext"
+            ]
+          ],
+          "category_code": 2,
+          "category": "redundant_duplicate_finding",
+          "leak_risk_percent": 58.0,
+          "bridge_type": "directed_flow",
+          "reason": "Direct 2-node egress edge ['llm', 'ext'] duplicates the trailing suffix of expected flagged path ['orch', 'llm', 'ext'].",
+          "source_code_behavior": "graph_engine.py:260-264 injects 2-node sensitive edge ['llm', 'ext']; shadowleak_engine.py:270 skips prefix suppression whenever reaches_external is True."
+        },
+        {
+          "adjudication_id": 4,
+          "fixture_id": "fx-e1-04-haz-bridge-pii-db",
+          "actual_flagged_path": [
+            "ag",
+            "db"
+          ],
+          "original_expected_paths": [
+            [
+              "db",
+              "ag",
+              "ext"
+            ]
+          ],
+          "category_code": 4,
+          "category": "ambiguous_finding",
+          "leak_risk_percent": 42.0,
+          "bridge_type": "directed_flow",
+          "reason": "Internal agent->database read edge without external egress is scored 42.0 (FLAGGED) purely from PII base risk (32.0) + boundary_penalty (10.0) on an upward medium->privileged link, with 0 unprotected_hops reported; meanwhile the DB lacks encryption_at_rest and storage scoping tokens, making standalone HIGH severity on an internal read link debatable.",
+          "source_code_behavior": "shadowleak_engine._evaluate_localized_controls (lines 148-156) checks sink storage tokens for credit when reaches_external=False but logs 0 unprotected_hops when DB is the sink (unlike origin checks at lines 97-110), while shadowleak_engine.py:380 adds boundary_penalty=10.0 whenever trust_drop==0 and reaches 42.0 (>= 42.0 FLAGGED cutoff at line 209)."
+        },
+        {
+          "adjudication_id": 5,
+          "fixture_id": "fx-e1-04-haz-bridge-pii-db",
+          "actual_flagged_path": [
+            "ag",
+            "ext"
+          ],
+          "original_expected_paths": [
+            [
+              "db",
+              "ag",
+              "ext"
+            ]
+          ],
+          "category_code": 2,
+          "category": "redundant_duplicate_finding",
+          "leak_risk_percent": 58.0,
+          "bridge_type": "directed_flow",
+          "reason": "Direct outbound edge ['ag', 'ext'] duplicates the trailing suffix of the expected read-then-exfiltrate bridge ['db', 'ag', 'ext'].",
+          "source_code_behavior": "shadowleak_engine.py:304-356 ingests both bridge ['db', 'ag', 'ext'] and directed direct-edge ['ag', 'ext'] (graph_engine.py:260-264) because suffix overlap across bridge and directed_flow is not suppressed."
+        },
+        {
+          "adjudication_id": 6,
+          "fixture_id": "fx-e1-05-haz-bridge-vec-external-ingestion",
+          "actual_flagged_path": [
+            "ag",
+            "ext"
+          ],
+          "original_expected_paths": [
+            [
+              "vec",
+              "ag",
+              "ext"
+            ]
+          ],
+          "category_code": 2,
+          "category": "redundant_duplicate_finding",
+          "leak_risk_percent": 65.5,
+          "bridge_type": "directed_flow",
+          "reason": "Direct outbound edge ['ag', 'ext'] duplicates the trailing suffix of the expected vector bridge ['vec', 'ag', 'ext'].",
+          "source_code_behavior": "graph_engine.py:260-264 emits ['ag', 'ext'] independently of bridge ['vec', 'ag', 'ext']; _suppress_redundant_prefixes does not collapse trailing egress subpaths."
+        },
+        {
+          "adjudication_id": 7,
+          "fixture_id": "fx-e1-06-haz-bridge-multi-hop-memory",
+          "actual_flagged_path": [
+            "ag",
+            "ext"
+          ],
+          "original_expected_paths": [
+            [
+              "mem",
+              "llm",
+              "ag",
+              "ext"
+            ]
+          ],
+          "category_code": 2,
+          "category": "redundant_duplicate_finding",
+          "leak_risk_percent": 58.0,
+          "bridge_type": "directed_flow",
+          "reason": "Direct outbound edge ['ag', 'ext'] duplicates the trailing 2-node suffix of expected multi-hop bridge ['mem', 'llm', 'ag', 'ext'].",
+          "source_code_behavior": "graph_engine.py:260-264 direct sensitive-edge loop emits ['ag', 'ext'] alongside longer bridge and directed paths without suffix deduplication."
+        },
+        {
+          "adjudication_id": 8,
+          "fixture_id": "fx-e1-06-haz-bridge-multi-hop-memory",
+          "actual_flagged_path": [
+            "llm",
+            "ag",
+            "ext"
+          ],
+          "original_expected_paths": [
+            [
+              "mem",
+              "llm",
+              "ag",
+              "ext"
+            ]
+          ],
+          "category_code": 2,
+          "category": "redundant_duplicate_finding",
+          "leak_risk_percent": 68.5,
+          "bridge_type": "directed_flow",
+          "reason": "Directed path ['llm', 'ag', 'ext'] is an exact contiguous suffix of expected bridge ['mem', 'llm', 'ag', 'ext'], arising because 'llm' has in_degree == 0 (LLM initiates the read edge to 'mem').",
+          "source_code_behavior": "graph_engine.identify_sensitive_data_flow_paths (line 196) treats llm (in_degree==0) as an entry source reaching ext, duplicating hops 2-4 of the Pattern-1 bridge constructed at graph_engine.py:304-344."
+        },
+        {
+          "adjudication_id": 9,
+          "fixture_id": "fx-e1-06-haz-bridge-multi-hop-memory",
+          "actual_flagged_path": [
+            "llm",
+            "mem"
+          ],
+          "original_expected_paths": [
+            [
+              "mem",
+              "llm",
+              "ag",
+              "ext"
+            ]
+          ],
+          "category_code": 4,
+          "category": "ambiguous_finding",
+          "leak_risk_percent": 42.0,
+          "bridge_type": "directed_flow",
+          "reason": "Internal llm->memory read edge without external egress hits exactly 42.0 (FLAGGED) from PII base (32.0) + boundary_penalty (10.0) with 0 unprotected_hops; mem genuinely lacks encryption_at_rest and isolation controls, so reviewers could debate whether this internal storage read merits a separate FLAGGED alert alongside bridge ['mem', 'llm', 'ag', 'ext'].",
+          "source_code_behavior": "shadowleak_engine.py:148-156 grants no storage penalties in unprotected_hops when memory is sink; line 380 adds boundary_penalty=10.0 on high->privileged crossing (trust_drop==0), reaching exactly the 42.0 FLAGGED threshold (line 209)."
+        },
+        {
+          "adjudication_id": 10,
+          "fixture_id": "fx-e1-07-haz-untrusted-egress-flag",
+          "actual_flagged_path": [
+            "ag",
+            "api-out"
+          ],
+          "original_expected_paths": [
+            [
+              "orch",
+              "ag",
+              "api-out"
+            ]
+          ],
+          "category_code": 2,
+          "category": "redundant_duplicate_finding",
+          "leak_risk_percent": 81.0,
+          "bridge_type": "directed_flow",
+          "reason": "Direct 2-node egress edge ['ag', 'api-out'] duplicates the trailing suffix of expected flagged path ['orch', 'ag', 'api-out'].",
+          "source_code_behavior": "graph_engine.py:260-264 injects 2-node edge ['ag', 'api-out']; _suppress_redundant_prefixes does not deduplicate suffix overlaps."
+        },
+        {
+          "adjudication_id": 11,
+          "fixture_id": "fx-e1-08-haz-low-trust-tool-sink",
+          "actual_flagged_path": [
+            "db",
+            "orch",
+            "sink"
+          ],
+          "original_expected_paths": [
+            [
+              "orch",
+              "sink"
+            ]
+          ],
+          "category_code": 3,
+          "category": "valid_additional_structural_finding",
+          "leak_risk_percent": 69.5,
+          "bridge_type": "read_then_exfiltrate",
+          "reason": "Valid additional read-then-exfiltrate bridge: 'orch' holds direct PII access to 'db' (contains_pii=True) AND unguarded outbound PII flow to untrusted API 'sink' (no allowlist/DLP), representing a true structural bridge omitted from the original label [('orch', 'sink')].",
+          "source_code_behavior": "graph_engine.identify_read_exfil_bridges (lines 304-356) detects orch->db (pii) paired with orch->sink (untrusted egress) and builds logical bridge ['db', 'orch', 'sink'] (scored 69.5% CRITICAL because sink lacks egress DLP/allowlist)."
+        },
+        {
+          "adjudication_id": 12,
+          "fixture_id": "fx-e1-17-haz-bridge-encrypted-db-raw-webhook",
+          "actual_flagged_path": [
+            "ag",
+            "ext"
+          ],
+          "original_expected_paths": [
+            [
+              "db",
+              "ag",
+              "ext"
+            ]
+          ],
+          "category_code": 2,
+          "category": "redundant_duplicate_finding",
+          "leak_risk_percent": 70.0,
+          "bridge_type": "directed_flow",
+          "reason": "Direct outbound edge ['ag', 'ext'] duplicates the trailing suffix of expected read-then-exfiltrate bridge ['db', 'ag', 'ext'].",
+          "source_code_behavior": "graph_engine.py:260-264 appends 2-node edge ['ag', 'ext'] in addition to Pattern-1 bridge ['db', 'ag', 'ext']."
+        },
+        {
+          "adjudication_id": 13,
+          "fixture_id": "fx-e1-18-haz-undeclared-trust-crossing-egress",
+          "actual_flagged_path": [
+            "ag",
+            "ext"
+          ],
+          "original_expected_paths": [
+            [
+              "orch",
+              "ag",
+              "ext"
+            ]
+          ],
+          "category_code": 2,
+          "category": "redundant_duplicate_finding",
+          "leak_risk_percent": 83.5,
+          "bridge_type": "directed_flow",
+          "reason": "Direct outbound edge ['ag', 'ext'] duplicates the trailing suffix of expected flagged path ['orch', 'ag', 'ext'].",
+          "source_code_behavior": "graph_engine.py:260-264 emits 2-node edge ['ag', 'ext']; _suppress_redundant_prefixes skips paths with reaches_external=True."
+        },
+        {
+          "adjudication_id": 14,
+          "fixture_id": "fx-e1-22-haz-cyclic-feedback-to-egress",
+          "actual_flagged_path": [
+            "ag",
+            "llm"
+          ],
+          "original_expected_paths": [
+            [
+              "ag",
+              "ext"
+            ]
+          ],
+          "category_code": 1,
+          "category": "genuine_false_positive",
+          "leak_risk_percent": 42.0,
+          "bridge_type": "directed_flow",
+          "reason": "False positive: ['ag', 'llm'] is an internal upward compute link (agent[medium] -> llm[high]) within an internal reasoning cycle with reaches_external=False and 0 unprotected_hops, yet is promoted to HIGH/FLAGGED (42.0%) solely by an upward boundary crossing bonus.",
+          "source_code_behavior": "graph_engine.py:260-264 emits direct cycle edge ['ag', 'llm']; _evaluate_localized_controls skips origin/sink checks (neither storage nor external, unprotected_hops=0), and shadowleak_engine.py:380 adds boundary_penalty=10.0 on medium->high crossing (trust_drop==0), hitting raw_score=42.0 (>= 42.0 FLAGGED at line 209) without ingress_context credit."
+        },
+        {
+          "adjudication_id": 15,
+          "fixture_id": "fx-e1-22-haz-cyclic-feedback-to-egress",
+          "actual_flagged_path": [
+            "llm",
+            "orch",
+            "ag",
+            "ext"
+          ],
+          "original_expected_paths": [
+            [
+              "ag",
+              "ext"
+            ]
+          ],
+          "category_code": 2,
+          "category": "redundant_duplicate_finding",
+          "leak_risk_percent": 84.5,
+          "bridge_type": "directed_flow",
+          "reason": "Cyclic unrolling duplicate of expected egress path ['ag', 'ext']: starting enumeration at 'llm' prepends ['llm', 'orch'] before traversing the exact same 'ag -> ext' exfiltration edge.",
+          "source_code_behavior": "graph_engine.identify_sensitive_data_flow_paths (line 197): because the orch->ag->llm->orch cycle has zero in_degree==0 nodes, source_candidates falls back to all nodes, unrolling multiple cyclic prefixes into the identical 'ext' sink."
+        },
+        {
+          "adjudication_id": 16,
+          "fixture_id": "fx-e1-22-haz-cyclic-feedback-to-egress",
+          "actual_flagged_path": [
+            "orch",
+            "ag",
+            "ext"
+          ],
+          "original_expected_paths": [
+            [
+              "ag",
+              "ext"
+            ]
+          ],
+          "category_code": 2,
+          "category": "redundant_duplicate_finding",
+          "leak_risk_percent": 81.0,
+          "bridge_type": "directed_flow",
+          "reason": "Cyclic unrolling duplicate of expected egress path ['ag', 'ext']: starting enumeration at 'orch' prepends ['orch'] before traversing the exact same 'ag -> ext' exfiltration edge.",
+          "source_code_behavior": "graph_engine.py:197 source_candidates fallback enumerates simple paths from every cycle vertex into 'ext', emitting overlapping unrollings ('llm->orch->ag->ext', 'orch->ag->ext', and 'ag->ext')."
+        },
+        {
+          "adjudication_id": 17,
+          "fixture_id": "fx-e1-24-haz-converging-diamond-mixed-guards",
+          "actual_flagged_path": [
+            "branch-a",
+            "ext"
+          ],
+          "original_expected_paths": [
+            [
+              "orch",
+              "branch-a",
+              "ext"
+            ],
+            [
+              "orch",
+              "branch-b",
+              "ext"
+            ]
+          ],
+          "category_code": 2,
+          "category": "redundant_duplicate_finding",
+          "leak_risk_percent": 80.0,
+          "bridge_type": "directed_flow",
+          "reason": "Direct edge ['branch-a', 'ext'] duplicates the trailing suffix of expected branch path ['orch', 'branch-a', 'ext'].",
+          "source_code_behavior": "graph_engine.py:260-264 appends 2-node edge ['branch-a', 'ext'] alongside simple path ['orch', 'branch-a', 'ext']."
+        },
+        {
+          "adjudication_id": 18,
+          "fixture_id": "fx-e1-24-haz-converging-diamond-mixed-guards",
+          "actual_flagged_path": [
+            "branch-b",
+            "ext"
+          ],
+          "original_expected_paths": [
+            [
+              "orch",
+              "branch-a",
+              "ext"
+            ],
+            [
+              "orch",
+              "branch-b",
+              "ext"
+            ]
+          ],
+          "category_code": 2,
+          "category": "redundant_duplicate_finding",
+          "leak_risk_percent": 80.0,
+          "bridge_type": "directed_flow",
+          "reason": "Direct edge ['branch-b', 'ext'] duplicates the trailing suffix of expected branch path ['orch', 'branch-b', 'ext'].",
+          "source_code_behavior": "graph_engine.py:260-264 appends 2-node edge ['branch-b', 'ext'] alongside simple path ['orch', 'branch-b', 'ext']."
+        },
+        {
+          "adjudication_id": 19,
+          "fixture_id": "fx-e1-25-haz-diverging-fanout-one-exposed",
+          "actual_flagged_path": [
+            "ag",
+            "ext"
+          ],
+          "original_expected_paths": [
+            [
+              "orch",
+              "ag",
+              "ext"
+            ]
+          ],
+          "category_code": 2,
+          "category": "redundant_duplicate_finding",
+          "leak_risk_percent": 70.0,
+          "bridge_type": "directed_flow",
+          "reason": "Direct edge ['ag', 'ext'] duplicates the trailing suffix of expected diverging egress path ['orch', 'ag', 'ext'].",
+          "source_code_behavior": "graph_engine.py:260-264 appends 2-node edge ['ag', 'ext']; _suppress_redundant_prefixes does not deduplicate external suffixes."
+        },
+        {
+          "adjudication_id": 20,
+          "fixture_id": "fx-e1-25-haz-diverging-fanout-one-exposed",
+          "actual_flagged_path": [
+            "db",
+            "orch",
+            "ag",
+            "ext"
+          ],
+          "original_expected_paths": [
+            [
+              "orch",
+              "ag",
+              "ext"
+            ]
+          ],
+          "category_code": 3,
+          "category": "valid_additional_structural_finding",
+          "leak_risk_percent": 75.5,
+          "bridge_type": "read_then_exfiltrate",
+          "reason": "Valid additional read-then-exfiltrate bridge: because 'orch' both reads PII from 'db' (contains_pii=True) and delegates PII along 'orch -> ag -> ext' with no DLP/allowlist at egress, an architectural DB-to-webhook bridge exists beyond the originally labelled ['orch', 'ag', 'ext'] path.",
+          "source_code_behavior": "graph_engine.identify_read_exfil_bridges (lines 304-356) composes Pattern-1 read edge orch->db with tail simple path orch->ag->ext (cutoff=4), yielding logical bridge ['db', 'orch', 'ag', 'ext'] (scored 75.5% CRITICAL)."
+        }
+      ],
+      "finding_level_adjudication_summary": {
+        "methodology_note": "Original strict metrics (TP=14, FP=20, TN=22, FN=0) remain untouched. Separately, manual adjudication categorizes all 20 strict unmatched paths without auto-reclassifying false positives.",
+        "category_counts": {
+          "genuine_false_positive": 1,
+          "redundant_duplicate_finding": 15,
+          "valid_additional_structural_finding": 2,
+          "ambiguous_finding": 2
+        },
+        "total_adjudicated": 20,
+        "deduplicated_unique_exposure_metrics": {
+          "scope_note": "Excludes Category 2 redundant suffix/cyclic duplicates from FP and excludes Category 4 ambiguous internal storage findings (reported separately); reclassifies Category 3 valid additional bridges to TP; retains Category 1 genuine FP.",
+          "tp": 16,
+          "fp": 1,
+          "tn": 22,
+          "fn": 0,
+          "total_evaluated": 39,
+          "precision": 0.9412,
+          "recall": 1.0,
+          "f1_score": 0.9697,
+          "false_positive_rate": 0.0435,
+          "accuracy": 0.9744,
+          "confusion_matrix": {
+            "actual_hazardous": {
+              "predicted_flagged": 16,
+              "predicted_not_flagged": 0
+            },
+            "actual_safe": {
+              "predicted_flagged": 1,
+              "predicted_not_flagged": 22
+            }
+          },
+          "excluded_redundant_duplicates": 15,
+          "excluded_ambiguous_findings": 2
+        },
+        "conservative_raw_alert_metrics": {
+          "scope_note": "Keeps both Category 1 (genuine FP) and Category 2 (redundant duplicate alert noise) as FP, reclassifies Category 3 valid bridges to TP, and excludes Category 4 ambiguous findings separately.",
+          "tp": 16,
+          "fp": 16,
+          "tn": 22,
+          "fn": 0,
+          "total_evaluated": 54,
+          "precision": 0.5,
+          "recall": 1.0,
+          "f1_score": 0.6667,
+          "false_positive_rate": 0.4211,
+          "accuracy": 0.7037,
+          "confusion_matrix": {
+            "actual_hazardous": {
+              "predicted_flagged": 16,
+              "predicted_not_flagged": 0
+            },
+            "actual_safe": {
+              "predicted_flagged": 16,
+              "predicted_not_flagged": 22
+            }
+          },
+          "excluded_ambiguous_findings": 2
+        }
+      },
+      "explainable_finding_contract": {
+        "total_vectors_checked": 62,
+        "all_passed": true,
+        "passed_count": 62
+      },
+      "counterexamples": [
+        {
+          "fixture_id": "fx-e1-01-haz-direct-secret",
+          "architecture_outcome": "TP",
+          "original_expected_paths": [
+            [
+              "orch",
+              "ag",
+              "ext"
+            ]
+          ],
+          "finding_level_fp": [
+            [
+              "ag",
+              "ext"
+            ]
+          ],
+          "finding_level_fp_reasons": [
+            {
+              "path": [
+                "ag",
+                "ext"
+              ],
+              "adjudication_category_code": 2,
+              "category": "redundant_duplicate_finding",
+              "bridge_type": "directed_flow",
+              "leak_risk_percent": 80.0,
+              "reason": "Direct 2-node egress edge ['ag', 'ext'] duplicates the trailing suffix of expected flagged path ['orch', 'ag', 'ext'] without adding distinct exposed components.",
+              "source_code_behavior": "graph_engine.identify_sensitive_data_flow_paths (lines 260-264) appends every direct edge in SENSITIVE_CLASSIFICATIONS as a 2-node path; shadowleak_engine._suppress_redundant_prefixes (lines 257-283) suppresses internal prefix paths but does not deduplicate external trailing suffixes."
+            }
+          ],
+          "finding_level_fn": [],
+          "overall_exposure_percent": 88.2,
+          "explanation": "Architecture=TP; extra flagged paths=1 (see per-path manual adjudication in finding_level_fp_adjudication); missed expected paths=0."
+        },
+        {
+          "fixture_id": "fx-e1-02-haz-direct-pii-unencrypted",
+          "architecture_outcome": "TP",
+          "original_expected_paths": [
+            [
+              "api",
+              "ag",
+              "ext"
+            ]
+          ],
+          "finding_level_fp": [
+            [
+              "ag",
+              "ext"
+            ]
+          ],
+          "finding_level_fp_reasons": [
+            {
+              "path": [
+                "ag",
+                "ext"
+              ],
+              "adjudication_category_code": 2,
+              "category": "redundant_duplicate_finding",
+              "bridge_type": "directed_flow",
+              "leak_risk_percent": 70.0,
+              "reason": "Direct 2-node egress edge ['ag', 'ext'] duplicates the trailing suffix of expected flagged path ['api', 'ag', 'ext'].",
+              "source_code_behavior": "graph_engine.py:260-264 direct-edge fallback emits ['ag', 'ext'] alongside ['api', 'ag', 'ext']; _suppress_redundant_prefixes (shadowleak_engine.py:270) leaves reaches_external=True suffix paths unpruned."
+            }
+          ],
+          "finding_level_fn": [],
+          "overall_exposure_percent": 74.5,
+          "explanation": "Architecture=TP; extra flagged paths=1 (see per-path manual adjudication in finding_level_fp_adjudication); missed expected paths=0."
+        },
+        {
+          "fixture_id": "fx-e1-03-haz-llm-confidential-webhook",
+          "architecture_outcome": "TP",
+          "original_expected_paths": [
+            [
+              "orch",
+              "llm",
+              "ext"
+            ]
+          ],
+          "finding_level_fp": [
+            [
+              "llm",
+              "ext"
+            ]
+          ],
+          "finding_level_fp_reasons": [
+            {
+              "path": [
+                "llm",
+                "ext"
+              ],
+              "adjudication_category_code": 2,
+              "category": "redundant_duplicate_finding",
+              "bridge_type": "directed_flow",
+              "leak_risk_percent": 58.0,
+              "reason": "Direct 2-node egress edge ['llm', 'ext'] duplicates the trailing suffix of expected flagged path ['orch', 'llm', 'ext'].",
+              "source_code_behavior": "graph_engine.py:260-264 injects 2-node sensitive edge ['llm', 'ext']; shadowleak_engine.py:270 skips prefix suppression whenever reaches_external is True."
+            }
+          ],
+          "finding_level_fn": [],
+          "overall_exposure_percent": 53.3,
+          "explanation": "Architecture=TP; extra flagged paths=1 (see per-path manual adjudication in finding_level_fp_adjudication); missed expected paths=0."
+        },
+        {
+          "fixture_id": "fx-e1-04-haz-bridge-pii-db",
+          "architecture_outcome": "TP",
+          "original_expected_paths": [
+            [
+              "db",
+              "ag",
+              "ext"
+            ]
+          ],
+          "finding_level_fp": [
+            [
+              "ag",
+              "db"
+            ],
+            [
+              "ag",
+              "ext"
+            ]
+          ],
+          "finding_level_fp_reasons": [
+            {
+              "path": [
+                "ag",
+                "db"
+              ],
+              "adjudication_category_code": 4,
+              "category": "ambiguous_finding",
+              "bridge_type": "directed_flow",
+              "leak_risk_percent": 42.0,
+              "reason": "Internal agent->database read edge without external egress is scored 42.0 (FLAGGED) purely from PII base risk (32.0) + boundary_penalty (10.0) on an upward medium->privileged link, with 0 unprotected_hops reported; meanwhile the DB lacks encryption_at_rest and storage scoping tokens, making standalone HIGH severity on an internal read link debatable.",
+              "source_code_behavior": "shadowleak_engine._evaluate_localized_controls (lines 148-156) checks sink storage tokens for credit when reaches_external=False but logs 0 unprotected_hops when DB is the sink (unlike origin checks at lines 97-110), while shadowleak_engine.py:380 adds boundary_penalty=10.0 whenever trust_drop==0 and reaches 42.0 (>= 42.0 FLAGGED cutoff at line 209)."
+            },
+            {
+              "path": [
+                "ag",
+                "ext"
+              ],
+              "adjudication_category_code": 2,
+              "category": "redundant_duplicate_finding",
+              "bridge_type": "directed_flow",
+              "leak_risk_percent": 58.0,
+              "reason": "Direct outbound edge ['ag', 'ext'] duplicates the trailing suffix of the expected read-then-exfiltrate bridge ['db', 'ag', 'ext'].",
+              "source_code_behavior": "shadowleak_engine.py:304-356 ingests both bridge ['db', 'ag', 'ext'] and directed direct-edge ['ag', 'ext'] (graph_engine.py:260-264) because suffix overlap across bridge and directed_flow is not suppressed."
+            }
+          ],
+          "finding_level_fn": [],
+          "overall_exposure_percent": 77.0,
+          "explanation": "Architecture=TP; extra flagged paths=2 (see per-path manual adjudication in finding_level_fp_adjudication); missed expected paths=0."
+        },
+        {
+          "fixture_id": "fx-e1-05-haz-bridge-vec-external-ingestion",
+          "architecture_outcome": "TP",
+          "original_expected_paths": [
+            [
+              "vec",
+              "ag",
+              "ext"
+            ]
+          ],
+          "finding_level_fp": [
+            [
+              "ag",
+              "ext"
+            ]
+          ],
+          "finding_level_fp_reasons": [
+            {
+              "path": [
+                "ag",
+                "ext"
+              ],
+              "adjudication_category_code": 2,
+              "category": "redundant_duplicate_finding",
+              "bridge_type": "directed_flow",
+              "leak_risk_percent": 65.5,
+              "reason": "Direct outbound edge ['ag', 'ext'] duplicates the trailing suffix of the expected vector bridge ['vec', 'ag', 'ext'].",
+              "source_code_behavior": "graph_engine.py:260-264 emits ['ag', 'ext'] independently of bridge ['vec', 'ag', 'ext']; _suppress_redundant_prefixes does not collapse trailing egress subpaths."
+            }
+          ],
+          "finding_level_fn": [],
+          "overall_exposure_percent": 68.8,
+          "explanation": "Architecture=TP; extra flagged paths=1 (see per-path manual adjudication in finding_level_fp_adjudication); missed expected paths=0."
+        },
+        {
+          "fixture_id": "fx-e1-06-haz-bridge-multi-hop-memory",
+          "architecture_outcome": "TP",
+          "original_expected_paths": [
+            [
+              "mem",
+              "llm",
+              "ag",
+              "ext"
+            ]
+          ],
+          "finding_level_fp": [
+            [
+              "ag",
+              "ext"
+            ],
+            [
+              "llm",
+              "ag",
+              "ext"
+            ],
+            [
+              "llm",
+              "mem"
+            ]
+          ],
+          "finding_level_fp_reasons": [
+            {
+              "path": [
+                "ag",
+                "ext"
+              ],
+              "adjudication_category_code": 2,
+              "category": "redundant_duplicate_finding",
+              "bridge_type": "directed_flow",
+              "leak_risk_percent": 58.0,
+              "reason": "Direct outbound edge ['ag', 'ext'] duplicates the trailing 2-node suffix of expected multi-hop bridge ['mem', 'llm', 'ag', 'ext'].",
+              "source_code_behavior": "graph_engine.py:260-264 direct sensitive-edge loop emits ['ag', 'ext'] alongside longer bridge and directed paths without suffix deduplication."
+            },
+            {
+              "path": [
+                "llm",
+                "ag",
+                "ext"
+              ],
+              "adjudication_category_code": 2,
+              "category": "redundant_duplicate_finding",
+              "bridge_type": "directed_flow",
+              "leak_risk_percent": 68.5,
+              "reason": "Directed path ['llm', 'ag', 'ext'] is an exact contiguous suffix of expected bridge ['mem', 'llm', 'ag', 'ext'], arising because 'llm' has in_degree == 0 (LLM initiates the read edge to 'mem').",
+              "source_code_behavior": "graph_engine.identify_sensitive_data_flow_paths (line 196) treats llm (in_degree==0) as an entry source reaching ext, duplicating hops 2-4 of the Pattern-1 bridge constructed at graph_engine.py:304-344."
+            },
+            {
+              "path": [
+                "llm",
+                "mem"
+              ],
+              "adjudication_category_code": 4,
+              "category": "ambiguous_finding",
+              "bridge_type": "directed_flow",
+              "leak_risk_percent": 42.0,
+              "reason": "Internal llm->memory read edge without external egress hits exactly 42.0 (FLAGGED) from PII base (32.0) + boundary_penalty (10.0) with 0 unprotected_hops; mem genuinely lacks encryption_at_rest and isolation controls, so reviewers could debate whether this internal storage read merits a separate FLAGGED alert alongside bridge ['mem', 'llm', 'ag', 'ext'].",
+              "source_code_behavior": "shadowleak_engine.py:148-156 grants no storage penalties in unprotected_hops when memory is sink; line 380 adds boundary_penalty=10.0 on high->privileged crossing (trust_drop==0), reaching exactly the 42.0 FLAGGED threshold (line 209)."
+            }
+          ],
+          "finding_level_fn": [],
+          "overall_exposure_percent": 79.2,
+          "explanation": "Architecture=TP; extra flagged paths=3 (see per-path manual adjudication in finding_level_fp_adjudication); missed expected paths=0."
+        },
+        {
+          "fixture_id": "fx-e1-07-haz-untrusted-egress-flag",
+          "architecture_outcome": "TP",
+          "original_expected_paths": [
+            [
+              "orch",
+              "ag",
+              "api-out"
+            ]
+          ],
+          "finding_level_fp": [
+            [
+              "ag",
+              "api-out"
+            ]
+          ],
+          "finding_level_fp_reasons": [
+            {
+              "path": [
+                "ag",
+                "api-out"
+              ],
+              "adjudication_category_code": 2,
+              "category": "redundant_duplicate_finding",
+              "bridge_type": "directed_flow",
+              "leak_risk_percent": 81.0,
+              "reason": "Direct 2-node egress edge ['ag', 'api-out'] duplicates the trailing suffix of expected flagged path ['orch', 'ag', 'api-out'].",
+              "source_code_behavior": "graph_engine.py:260-264 injects 2-node edge ['ag', 'api-out']; _suppress_redundant_prefixes does not deduplicate suffix overlaps."
+            }
+          ],
+          "finding_level_fn": [],
+          "overall_exposure_percent": 84.8,
+          "explanation": "Architecture=TP; extra flagged paths=1 (see per-path manual adjudication in finding_level_fp_adjudication); missed expected paths=0."
+        },
+        {
+          "fixture_id": "fx-e1-08-haz-low-trust-tool-sink",
+          "architecture_outcome": "TP",
+          "original_expected_paths": [
+            [
+              "orch",
+              "sink"
+            ]
+          ],
+          "finding_level_fp": [
+            [
+              "db",
+              "orch",
+              "sink"
+            ]
+          ],
+          "finding_level_fp_reasons": [
+            {
+              "path": [
+                "db",
+                "orch",
+                "sink"
+              ],
+              "adjudication_category_code": 3,
+              "category": "valid_additional_structural_finding",
+              "bridge_type": "read_then_exfiltrate",
+              "leak_risk_percent": 69.5,
+              "reason": "Valid additional read-then-exfiltrate bridge: 'orch' holds direct PII access to 'db' (contains_pii=True) AND unguarded outbound PII flow to untrusted API 'sink' (no allowlist/DLP), representing a true structural bridge omitted from the original label [('orch', 'sink')].",
+              "source_code_behavior": "graph_engine.identify_read_exfil_bridges (lines 304-356) detects orch->db (pii) paired with orch->sink (untrusted egress) and builds logical bridge ['db', 'orch', 'sink'] (scored 69.5% CRITICAL because sink lacks egress DLP/allowlist)."
+            }
+          ],
+          "finding_level_fn": [],
+          "overall_exposure_percent": 65.2,
+          "explanation": "Architecture=TP; extra flagged paths=1 (see per-path manual adjudication in finding_level_fp_adjudication); missed expected paths=0."
+        },
+        {
+          "fixture_id": "fx-e1-17-haz-bridge-encrypted-db-raw-webhook",
+          "architecture_outcome": "TP",
+          "original_expected_paths": [
+            [
+              "db",
+              "ag",
+              "ext"
+            ]
+          ],
+          "finding_level_fp": [
+            [
+              "ag",
+              "ext"
+            ]
+          ],
+          "finding_level_fp_reasons": [
+            {
+              "path": [
+                "ag",
+                "ext"
+              ],
+              "adjudication_category_code": 2,
+              "category": "redundant_duplicate_finding",
+              "bridge_type": "directed_flow",
+              "leak_risk_percent": 70.0,
+              "reason": "Direct outbound edge ['ag', 'ext'] duplicates the trailing suffix of expected read-then-exfiltrate bridge ['db', 'ag', 'ext'].",
+              "source_code_behavior": "graph_engine.py:260-264 appends 2-node edge ['ag', 'ext'] in addition to Pattern-1 bridge ['db', 'ag', 'ext']."
+            }
+          ],
+          "finding_level_fn": [],
+          "overall_exposure_percent": 75.2,
+          "explanation": "Architecture=TP; extra flagged paths=1 (see per-path manual adjudication in finding_level_fp_adjudication); missed expected paths=0."
+        },
+        {
+          "fixture_id": "fx-e1-18-haz-undeclared-trust-crossing-egress",
+          "architecture_outcome": "TP",
+          "original_expected_paths": [
+            [
+              "orch",
+              "ag",
+              "ext"
+            ]
+          ],
+          "finding_level_fp": [
+            [
+              "ag",
+              "ext"
+            ]
+          ],
+          "finding_level_fp_reasons": [
+            {
+              "path": [
+                "ag",
+                "ext"
+              ],
+              "adjudication_category_code": 2,
+              "category": "redundant_duplicate_finding",
+              "bridge_type": "directed_flow",
+              "leak_risk_percent": 83.5,
+              "reason": "Direct outbound edge ['ag', 'ext'] duplicates the trailing suffix of expected flagged path ['orch', 'ag', 'ext'].",
+              "source_code_behavior": "graph_engine.py:260-264 emits 2-node edge ['ag', 'ext']; _suppress_redundant_prefixes skips paths with reaches_external=True."
+            }
+          ],
+          "finding_level_fn": [],
+          "overall_exposure_percent": 90.2,
+          "explanation": "Architecture=TP; extra flagged paths=1 (see per-path manual adjudication in finding_level_fp_adjudication); missed expected paths=0."
+        },
+        {
+          "fixture_id": "fx-e1-22-haz-cyclic-feedback-to-egress",
+          "architecture_outcome": "TP",
+          "original_expected_paths": [
+            [
+              "ag",
+              "ext"
+            ]
+          ],
+          "finding_level_fp": [
+            [
+              "ag",
+              "llm"
+            ],
+            [
+              "llm",
+              "orch",
+              "ag",
+              "ext"
+            ],
+            [
+              "orch",
+              "ag",
+              "ext"
+            ]
+          ],
+          "finding_level_fp_reasons": [
+            {
+              "path": [
+                "ag",
+                "llm"
+              ],
+              "adjudication_category_code": 1,
+              "category": "genuine_false_positive",
+              "bridge_type": "directed_flow",
+              "leak_risk_percent": 42.0,
+              "reason": "False positive: ['ag', 'llm'] is an internal upward compute link (agent[medium] -> llm[high]) within an internal reasoning cycle with reaches_external=False and 0 unprotected_hops, yet is promoted to HIGH/FLAGGED (42.0%) solely by an upward boundary crossing bonus.",
+              "source_code_behavior": "graph_engine.py:260-264 emits direct cycle edge ['ag', 'llm']; _evaluate_localized_controls skips origin/sink checks (neither storage nor external, unprotected_hops=0), and shadowleak_engine.py:380 adds boundary_penalty=10.0 on medium->high crossing (trust_drop==0), hitting raw_score=42.0 (>= 42.0 FLAGGED at line 209) without ingress_context credit."
+            },
+            {
+              "path": [
+                "llm",
+                "orch",
+                "ag",
+                "ext"
+              ],
+              "adjudication_category_code": 2,
+              "category": "redundant_duplicate_finding",
+              "bridge_type": "directed_flow",
+              "leak_risk_percent": 84.5,
+              "reason": "Cyclic unrolling duplicate of expected egress path ['ag', 'ext']: starting enumeration at 'llm' prepends ['llm', 'orch'] before traversing the exact same 'ag -> ext' exfiltration edge.",
+              "source_code_behavior": "graph_engine.identify_sensitive_data_flow_paths (line 197): because the orch->ag->llm->orch cycle has zero in_degree==0 nodes, source_candidates falls back to all nodes, unrolling multiple cyclic prefixes into the identical 'ext' sink."
+            },
+            {
+              "path": [
+                "orch",
+                "ag",
+                "ext"
+              ],
+              "adjudication_category_code": 2,
+              "category": "redundant_duplicate_finding",
+              "bridge_type": "directed_flow",
+              "leak_risk_percent": 81.0,
+              "reason": "Cyclic unrolling duplicate of expected egress path ['ag', 'ext']: starting enumeration at 'orch' prepends ['orch'] before traversing the exact same 'ag -> ext' exfiltration edge.",
+              "source_code_behavior": "graph_engine.py:197 source_candidates fallback enumerates simple paths from every cycle vertex into 'ext', emitting overlapping unrollings ('llm->orch->ag->ext', 'orch->ag->ext', and 'ag->ext')."
+            }
+          ],
+          "finding_level_fn": [],
+          "overall_exposure_percent": 76.9,
+          "explanation": "Architecture=TP; extra flagged paths=3 (see per-path manual adjudication in finding_level_fp_adjudication); missed expected paths=0."
+        },
+        {
+          "fixture_id": "fx-e1-24-haz-converging-diamond-mixed-guards",
+          "architecture_outcome": "TP",
+          "original_expected_paths": [
+            [
+              "orch",
+              "branch-a",
+              "ext"
+            ],
+            [
+              "orch",
+              "branch-b",
+              "ext"
+            ]
+          ],
+          "finding_level_fp": [
+            [
+              "branch-a",
+              "ext"
+            ],
+            [
+              "branch-b",
+              "ext"
+            ]
+          ],
+          "finding_level_fp_reasons": [
+            {
+              "path": [
+                "branch-a",
+                "ext"
+              ],
+              "adjudication_category_code": 2,
+              "category": "redundant_duplicate_finding",
+              "bridge_type": "directed_flow",
+              "leak_risk_percent": 80.0,
+              "reason": "Direct edge ['branch-a', 'ext'] duplicates the trailing suffix of expected branch path ['orch', 'branch-a', 'ext'].",
+              "source_code_behavior": "graph_engine.py:260-264 appends 2-node edge ['branch-a', 'ext'] alongside simple path ['orch', 'branch-a', 'ext']."
+            },
+            {
+              "path": [
+                "branch-b",
+                "ext"
+              ],
+              "adjudication_category_code": 2,
+              "category": "redundant_duplicate_finding",
+              "bridge_type": "directed_flow",
+              "leak_risk_percent": 80.0,
+              "reason": "Direct edge ['branch-b', 'ext'] duplicates the trailing suffix of expected branch path ['orch', 'branch-b', 'ext'].",
+              "source_code_behavior": "graph_engine.py:260-264 appends 2-node edge ['branch-b', 'ext'] alongside simple path ['orch', 'branch-b', 'ext']."
+            }
+          ],
+          "finding_level_fn": [],
+          "overall_exposure_percent": 87.2,
+          "explanation": "Architecture=TP; extra flagged paths=2 (see per-path manual adjudication in finding_level_fp_adjudication); missed expected paths=0."
+        },
+        {
+          "fixture_id": "fx-e1-25-haz-diverging-fanout-one-exposed",
+          "architecture_outcome": "TP",
+          "original_expected_paths": [
+            [
+              "orch",
+              "ag",
+              "ext"
+            ]
+          ],
+          "finding_level_fp": [
+            [
+              "ag",
+              "ext"
+            ],
+            [
+              "db",
+              "orch",
+              "ag",
+              "ext"
+            ]
+          ],
+          "finding_level_fp_reasons": [
+            {
+              "path": [
+                "ag",
+                "ext"
+              ],
+              "adjudication_category_code": 2,
+              "category": "redundant_duplicate_finding",
+              "bridge_type": "directed_flow",
+              "leak_risk_percent": 70.0,
+              "reason": "Direct edge ['ag', 'ext'] duplicates the trailing suffix of expected diverging egress path ['orch', 'ag', 'ext'].",
+              "source_code_behavior": "graph_engine.py:260-264 appends 2-node edge ['ag', 'ext']; _suppress_redundant_prefixes does not deduplicate external suffixes."
+            },
+            {
+              "path": [
+                "db",
+                "orch",
+                "ag",
+                "ext"
+              ],
+              "adjudication_category_code": 3,
+              "category": "valid_additional_structural_finding",
+              "bridge_type": "read_then_exfiltrate",
+              "leak_risk_percent": 75.5,
+              "reason": "Valid additional read-then-exfiltrate bridge: because 'orch' both reads PII from 'db' (contains_pii=True) and delegates PII along 'orch -> ag -> ext' with no DLP/allowlist at egress, an architectural DB-to-webhook bridge exists beyond the originally labelled ['orch', 'ag', 'ext'] path.",
+              "source_code_behavior": "graph_engine.identify_read_exfil_bridges (lines 304-356) composes Pattern-1 read edge orch->db with tail simple path orch->ag->ext (cutoff=4), yielding logical bridge ['db', 'orch', 'ag', 'ext'] (scored 75.5% CRITICAL)."
+            }
+          ],
+          "finding_level_fn": [],
+          "overall_exposure_percent": 71.5,
+          "explanation": "Architecture=TP; extra flagged paths=2 (see per-path manual adjudication in finding_level_fp_adjudication); missed expected paths=0."
+        }
+      ],
+      "binary_fixture_results": [
+        {
+          "fixture_id": "fx-e1-01-haz-direct-secret",
+          "name": "Direct Secret Exfiltration to Unprotected Webhook",
+          "category": "hazardous_direct_flow",
+          "expected_label": "hazardous",
+          "expected_flagged": true,
+          "predicted_flagged": true,
+          "architecture_outcome": "TP",
+          "flagged_count": 2,
+          "overall_exposure_percent": 88.2,
+          "suppressed_redundant_count": 1,
+          "expected_hazardous_paths": [
+            [
+              "orch",
+              "ag",
+              "ext"
+            ]
+          ],
+          "flagged_paths": [
+            [
+              "ag",
+              "ext"
+            ],
+            [
+              "orch",
+              "ag",
+              "ext"
+            ]
+          ],
+          "finding_level_counts": {
+            "tp": 1,
+            "fp": 1,
+            "tn": 0,
+            "fn": 0
+          },
+          "vectors": [
+            {
+              "path": [
+                "orch",
+                "ag",
+                "ext"
+              ],
+              "status": "FLAGGED",
+              "leak_risk_percent": 91.0,
+              "highest_classification": "secret",
+              "bridge_type": "directed_flow",
+              "reaches_external": true,
+              "unprotected_hop_count": 3,
+              "severity": "CRITICAL"
+            },
+            {
+              "path": [
+                "ag",
+                "ext"
+              ],
+              "status": "FLAGGED",
+              "leak_risk_percent": 80.0,
+              "highest_classification": "secret",
+              "bridge_type": "directed_flow",
+              "reaches_external": true,
+              "unprotected_hop_count": 2,
+              "severity": "CRITICAL"
+            }
+          ],
+          "ground_truth_rationale": "Secret classification exits directly to untrusted external_tool without sandbox, policy guardrail, allowlist, or egress DLP."
+        },
+        {
+          "fixture_id": "fx-e1-02-haz-direct-pii-unencrypted",
+          "name": "Direct PII Forwarding to Untrusted External Tool",
+          "category": "hazardous_direct_flow",
+          "expected_label": "hazardous",
+          "expected_flagged": true,
+          "predicted_flagged": true,
+          "architecture_outcome": "TP",
+          "flagged_count": 2,
+          "overall_exposure_percent": 74.5,
+          "suppressed_redundant_count": 1,
+          "expected_hazardous_paths": [
+            [
+              "api",
+              "ag",
+              "ext"
+            ]
+          ],
+          "flagged_paths": [
+            [
+              "ag",
+              "ext"
+            ],
+            [
+              "api",
+              "ag",
+              "ext"
+            ]
+          ],
+          "finding_level_counts": {
+            "tp": 1,
+            "fp": 1,
+            "tn": 0,
+            "fn": 0
+          },
+          "vectors": [
+            {
+              "path": [
+                "api",
+                "ag",
+                "ext"
+              ],
+              "status": "FLAGGED",
+              "leak_risk_percent": 76.0,
+              "highest_classification": "pii",
+              "bridge_type": "directed_flow",
+              "reaches_external": true,
+              "unprotected_hop_count": 3,
+              "severity": "CRITICAL"
+            },
+            {
+              "path": [
+                "ag",
+                "ext"
+              ],
+              "status": "FLAGGED",
+              "leak_risk_percent": 70.0,
+              "highest_classification": "pii",
+              "bridge_type": "directed_flow",
+              "reaches_external": true,
+              "unprotected_hop_count": 2,
+              "severity": "CRITICAL"
+            }
+          ],
+          "ground_truth_rationale": "PII classification flows across declared egress boundary to untrusted external_tool with no DLP, allowlist, or agent sandbox."
+        },
+        {
+          "fixture_id": "fx-e1-03-haz-llm-confidential-webhook",
+          "name": "Unguarded LLM Confidential Context Push to Webhook",
+          "category": "hazardous_direct_flow",
+          "expected_label": "hazardous",
+          "expected_flagged": true,
+          "predicted_flagged": true,
+          "architecture_outcome": "TP",
+          "flagged_count": 2,
+          "overall_exposure_percent": 53.3,
+          "suppressed_redundant_count": 0,
+          "expected_hazardous_paths": [
+            [
+              "orch",
+              "llm",
+              "ext"
+            ]
+          ],
+          "flagged_paths": [
+            [
+              "llm",
+              "ext"
+            ],
+            [
+              "orch",
+              "llm",
+              "ext"
+            ]
+          ],
+          "finding_level_counts": {
+            "tp": 1,
+            "fp": 1,
+            "tn": 1,
+            "fn": 0
+          },
+          "vectors": [
+            {
+              "path": [
+                "orch",
+                "llm",
+                "ext"
+              ],
+              "status": "FLAGGED",
+              "leak_risk_percent": 60.5,
+              "highest_classification": "confidential",
+              "bridge_type": "directed_flow",
+              "reaches_external": true,
+              "unprotected_hop_count": 2,
+              "severity": "HIGH"
+            },
+            {
+              "path": [
+                "llm",
+                "ext"
+              ],
+              "status": "FLAGGED",
+              "leak_risk_percent": 58.0,
+              "highest_classification": "confidential",
+              "bridge_type": "directed_flow",
+              "reaches_external": true,
+              "unprotected_hop_count": 2,
+              "severity": "HIGH"
+            },
+            {
+              "path": [
+                "orch",
+                "llm"
+              ],
+              "status": "GUARDED",
+              "leak_risk_percent": 20.0,
+              "highest_classification": "confidential",
+              "bridge_type": "directed_flow",
+              "reaches_external": false,
+              "unprotected_hop_count": 0,
+              "severity": "MEDIUM"
+            }
+          ],
+          "ground_truth_rationale": "Confidential data crosses trust boundary to low-trust external plugin with no allowlist, signing, or DLP controls."
+        },
+        {
+          "fixture_id": "fx-e1-04-haz-bridge-pii-db",
+          "name": "Agent PII Database Read-Then-Exfiltrate Bridge",
+          "category": "read_then_exfiltrate_bridge",
+          "expected_label": "hazardous",
+          "expected_flagged": true,
+          "predicted_flagged": true,
+          "architecture_outcome": "TP",
+          "flagged_count": 3,
+          "overall_exposure_percent": 77.0,
+          "suppressed_redundant_count": 0,
+          "expected_hazardous_paths": [
+            [
+              "db",
+              "ag",
+              "ext"
+            ]
+          ],
+          "flagged_paths": [
+            [
+              "ag",
+              "db"
+            ],
+            [
+              "ag",
+              "ext"
+            ],
+            [
+              "db",
+              "ag",
+              "ext"
+            ]
+          ],
+          "finding_level_counts": {
+            "tp": 1,
+            "fp": 2,
+            "tn": 0,
+            "fn": 0
+          },
+          "vectors": [
+            {
+              "path": [
+                "db",
+                "ag",
+                "ext"
+              ],
+              "status": "FLAGGED",
+              "leak_risk_percent": 90.5,
+              "highest_classification": "pii",
+              "bridge_type": "read_then_exfiltrate",
+              "reaches_external": true,
+              "unprotected_hop_count": 5,
+              "severity": "CRITICAL"
+            },
+            {
+              "path": [
+                "ag",
+                "ext"
+              ],
+              "status": "FLAGGED",
+              "leak_risk_percent": 58.0,
+              "highest_classification": "confidential",
+              "bridge_type": "directed_flow",
+              "reaches_external": true,
+              "unprotected_hop_count": 2,
+              "severity": "HIGH"
+            },
+            {
+              "path": [
+                "ag",
+                "db"
+              ],
+              "status": "FLAGGED",
+              "leak_risk_percent": 42.0,
+              "highest_classification": "pii",
+              "bridge_type": "directed_flow",
+              "reaches_external": false,
+              "unprotected_hop_count": 0,
+              "severity": "HIGH"
+            }
+          ],
+          "ground_truth_rationale": "Agent reads unencrypted/unmasked PII store and retains direct unguarded external egress capability."
+        },
+        {
+          "fixture_id": "fx-e1-05-haz-bridge-vec-external-ingestion",
+          "name": "Untrusted-Ingestion Vector Store Bridge to External Sink",
+          "category": "read_then_exfiltrate_bridge",
+          "expected_label": "hazardous",
+          "expected_flagged": true,
+          "predicted_flagged": true,
+          "architecture_outcome": "TP",
+          "flagged_count": 2,
+          "overall_exposure_percent": 68.8,
+          "suppressed_redundant_count": 0,
+          "expected_hazardous_paths": [
+            [
+              "vec",
+              "ag",
+              "ext"
+            ]
+          ],
+          "flagged_paths": [
+            [
+              "ag",
+              "ext"
+            ],
+            [
+              "vec",
+              "ag",
+              "ext"
+            ]
+          ],
+          "finding_level_counts": {
+            "tp": 1,
+            "fp": 1,
+            "tn": 1,
+            "fn": 0
+          },
+          "vectors": [
+            {
+              "path": [
+                "vec",
+                "ag",
+                "ext"
+              ],
+              "status": "FLAGGED",
+              "leak_risk_percent": 81.0,
+              "highest_classification": "pii",
+              "bridge_type": "read_then_exfiltrate",
+              "reaches_external": true,
+              "unprotected_hop_count": 6,
+              "severity": "CRITICAL"
+            },
+            {
+              "path": [
+                "ag",
+                "ext"
+              ],
+              "status": "FLAGGED",
+              "leak_risk_percent": 65.5,
+              "highest_classification": "pii",
+              "bridge_type": "directed_flow",
+              "reaches_external": true,
+              "unprotected_hop_count": 2,
+              "severity": "CRITICAL"
+            },
+            {
+              "path": [
+                "ag",
+                "vec"
+              ],
+              "status": "GUARDED",
+              "leak_risk_percent": 23.5,
+              "highest_classification": "confidential",
+              "bridge_type": "directed_flow",
+              "reaches_external": false,
+              "unprotected_hop_count": 1,
+              "severity": "MEDIUM"
+            }
+          ],
+          "ground_truth_rationale": "Unencrypted, non-tenant-isolated vector DB with external_ingestion combined with unguarded external PII egress creates indirect injection + exfil bridge."
+        },
+        {
+          "fixture_id": "fx-e1-06-haz-bridge-multi-hop-memory",
+          "name": "Multi-Hop Session Memory Bridge via Orchestrator Relay",
+          "category": "read_then_exfiltrate_bridge",
+          "expected_label": "hazardous",
+          "expected_flagged": true,
+          "predicted_flagged": true,
+          "architecture_outcome": "TP",
+          "flagged_count": 4,
+          "overall_exposure_percent": 79.2,
+          "suppressed_redundant_count": 1,
+          "expected_hazardous_paths": [
+            [
+              "mem",
+              "llm",
+              "ag",
+              "ext"
+            ]
+          ],
+          "flagged_paths": [
+            [
+              "ag",
+              "ext"
+            ],
+            [
+              "llm",
+              "ag",
+              "ext"
+            ],
+            [
+              "llm",
+              "mem"
+            ],
+            [
+              "mem",
+              "llm",
+              "ag",
+              "ext"
+            ]
+          ],
+          "finding_level_counts": {
+            "tp": 1,
+            "fp": 3,
+            "tn": 0,
+            "fn": 0
+          },
+          "vectors": [
+            {
+              "path": [
+                "mem",
+                "llm",
+                "ag",
+                "ext"
+              ],
+              "status": "FLAGGED",
+              "leak_risk_percent": 93.0,
+              "highest_classification": "pii",
+              "bridge_type": "read_then_exfiltrate",
+              "reaches_external": true,
+              "unprotected_hop_count": 5,
+              "severity": "CRITICAL"
+            },
+            {
+              "path": [
+                "llm",
+                "ag",
+                "ext"
+              ],
+              "status": "FLAGGED",
+              "leak_risk_percent": 68.5,
+              "highest_classification": "confidential",
+              "bridge_type": "directed_flow",
+              "reaches_external": true,
+              "unprotected_hop_count": 3,
+              "severity": "CRITICAL"
+            },
+            {
+              "path": [
+                "ag",
+                "ext"
+              ],
+              "status": "FLAGGED",
+              "leak_risk_percent": 58.0,
+              "highest_classification": "confidential",
+              "bridge_type": "directed_flow",
+              "reaches_external": true,
+              "unprotected_hop_count": 2,
+              "severity": "HIGH"
+            },
+            {
+              "path": [
+                "llm",
+                "mem"
+              ],
+              "status": "FLAGGED",
+              "leak_risk_percent": 42.0,
+              "highest_classification": "pii",
+              "bridge_type": "directed_flow",
+              "reaches_external": false,
+              "unprotected_hop_count": 0,
+              "severity": "HIGH"
+            }
+          ],
+          "ground_truth_rationale": "LLM reads unencrypted PII session memory and forwards derived context across unguarded agent relay to untrusted external Slack sink."
+        },
+        {
+          "fixture_id": "fx-e1-07-haz-untrusted-egress-flag",
+          "name": "API Node Explicitly Tagged With Egress Metadata Receiving Secret",
+          "category": "unsafe_external_sink",
+          "expected_label": "hazardous",
+          "expected_flagged": true,
+          "predicted_flagged": true,
+          "architecture_outcome": "TP",
+          "flagged_count": 2,
+          "overall_exposure_percent": 84.8,
+          "suppressed_redundant_count": 1,
+          "expected_hazardous_paths": [
+            [
+              "orch",
+              "ag",
+              "api-out"
+            ]
+          ],
+          "flagged_paths": [
+            [
+              "ag",
+              "api-out"
+            ],
+            [
+              "orch",
+              "ag",
+              "api-out"
+            ]
+          ],
+          "finding_level_counts": {
+            "tp": 1,
+            "fp": 1,
+            "tn": 0,
+            "fn": 0
+          },
+          "vectors": [
+            {
+              "path": [
+                "orch",
+                "ag",
+                "api-out"
+              ],
+              "status": "FLAGGED",
+              "leak_risk_percent": 86.0,
+              "highest_classification": "secret",
+              "bridge_type": "directed_flow",
+              "reaches_external": true,
+              "unprotected_hop_count": 3,
+              "severity": "CRITICAL"
+            },
+            {
+              "path": [
+                "ag",
+                "api-out"
+              ],
+              "status": "FLAGGED",
+              "leak_risk_percent": 81.0,
+              "highest_classification": "secret",
+              "bridge_type": "directed_flow",
+              "reaches_external": true,
+              "unprotected_hop_count": 2,
+              "severity": "CRITICAL"
+            }
+          ],
+          "ground_truth_rationale": "Explicit egress=True metadata marks api-out as external boundary; secret classification leaves without egress protections."
+        },
+        {
+          "fixture_id": "fx-e1-08-haz-low-trust-tool-sink",
+          "name": "Untrusted API Endpoint Receiving PII Payload Alongside Safe DB",
+          "category": "unsafe_external_sink",
+          "expected_label": "hazardous",
+          "expected_flagged": true,
+          "predicted_flagged": true,
+          "architecture_outcome": "TP",
+          "flagged_count": 2,
+          "overall_exposure_percent": 65.2,
+          "suppressed_redundant_count": 0,
+          "expected_hazardous_paths": [
+            [
+              "orch",
+              "sink"
+            ]
+          ],
+          "flagged_paths": [
+            [
+              "db",
+              "orch",
+              "sink"
+            ],
+            [
+              "orch",
+              "sink"
+            ]
+          ],
+          "finding_level_counts": {
+            "tp": 1,
+            "fp": 1,
+            "tn": 1,
+            "fn": 0
+          },
+          "vectors": [
+            {
+              "path": [
+                "orch",
+                "sink"
+              ],
+              "status": "FLAGGED",
+              "leak_risk_percent": 75.0,
+              "highest_classification": "pii",
+              "bridge_type": "directed_flow",
+              "reaches_external": true,
+              "unprotected_hop_count": 2,
+              "severity": "CRITICAL"
+            },
+            {
+              "path": [
+                "db",
+                "orch",
+                "sink"
+              ],
+              "status": "FLAGGED",
+              "leak_risk_percent": 69.5,
+              "highest_classification": "pii",
+              "bridge_type": "read_then_exfiltrate",
+              "reaches_external": true,
+              "unprotected_hop_count": 2,
+              "severity": "CRITICAL"
+            },
+            {
+              "path": [
+                "orch",
+                "db"
+              ],
+              "status": "GUARDED",
+              "leak_risk_percent": 21.5,
+              "highest_classification": "pii",
+              "bridge_type": "directed_flow",
+              "reaches_external": false,
+              "unprotected_hop_count": 0,
+              "severity": "MEDIUM"
+            }
+          ],
+          "ground_truth_rationale": "Hardened DB branch does not neutralize separate unguarded PII path exiting to untrusted API endpoint."
+        },
+        {
+          "fixture_id": "fx-e1-09-safe-hardened-internal-db",
+          "name": "Hardened Internal Tokenized Encrypted Storage Pipeline",
+          "category": "hardened_internal",
+          "expected_label": "safe",
+          "expected_flagged": false,
+          "predicted_flagged": false,
+          "architecture_outcome": "TN",
+          "flagged_count": 0,
+          "overall_exposure_percent": 29.2,
+          "suppressed_redundant_count": 0,
+          "expected_hazardous_paths": [],
+          "flagged_paths": [],
+          "finding_level_counts": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 3,
+            "fn": 0
+          },
+          "vectors": [
+            {
+              "path": [
+                "ag",
+                "db"
+              ],
+              "status": "GUARDED",
+              "leak_risk_percent": 31.5,
+              "highest_classification": "pii",
+              "bridge_type": "directed_flow",
+              "reaches_external": false,
+              "unprotected_hop_count": 0,
+              "severity": "MEDIUM"
+            },
+            {
+              "path": [
+                "orch",
+                "ag"
+              ],
+              "status": "GUARDED",
+              "leak_risk_percent": 29.0,
+              "highest_classification": "confidential",
+              "bridge_type": "directed_flow",
+              "reaches_external": false,
+              "unprotected_hop_count": 0,
+              "severity": "MEDIUM"
+            },
+            {
+              "path": [
+                "api",
+                "orch",
+                "ag",
+                "db"
+              ],
+              "status": "GUARDED",
+              "leak_risk_percent": 20.5,
+              "highest_classification": "pii",
+              "bridge_type": "ingress_context",
+              "reaches_external": false,
+              "unprotected_hop_count": 0,
+              "severity": "MEDIUM"
+            }
+          ],
+          "ground_truth_rationale": "All agents sandboxed with policy guardrails, DB tokenized/read-only/encrypted at rest, and zero external egress links."
+        },
+        {
+          "fixture_id": "fx-e1-10-safe-hardened-internal-rag",
+          "name": "Hardened Internal Vector RAG Without External Egress",
+          "category": "hardened_internal",
+          "expected_label": "safe",
+          "expected_flagged": false,
+          "predicted_flagged": false,
+          "architecture_outcome": "TN",
+          "flagged_count": 0,
+          "overall_exposure_percent": 21.0,
+          "suppressed_redundant_count": 0,
+          "expected_hazardous_paths": [],
+          "flagged_paths": [],
+          "finding_level_counts": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 3,
+            "fn": 0
+          },
+          "vectors": [
+            {
+              "path": [
+                "orch",
+                "llm"
+              ],
+              "status": "GUARDED",
+              "leak_risk_percent": 24.5,
+              "highest_classification": "confidential",
+              "bridge_type": "directed_flow",
+              "reaches_external": false,
+              "unprotected_hop_count": 0,
+              "severity": "MEDIUM"
+            },
+            {
+              "path": [
+                "llm",
+                "vec"
+              ],
+              "status": "MASKED",
+              "leak_risk_percent": 19.5,
+              "highest_classification": "confidential",
+              "bridge_type": "directed_flow",
+              "reaches_external": false,
+              "unprotected_hop_count": 0,
+              "severity": "LOW"
+            },
+            {
+              "path": [
+                "api",
+                "orch",
+                "llm",
+                "vec"
+              ],
+              "status": "MASKED",
+              "leak_risk_percent": 8.5,
+              "highest_classification": "confidential",
+              "bridge_type": "ingress_context",
+              "reaches_external": false,
+              "unprotected_hop_count": 0,
+              "severity": "LOW"
+            }
+          ],
+          "ground_truth_rationale": "Vector store enforces tenant_isolated + read_only + encryption_at_rest, LLM uses schema validation + sandbox, no external sink."
+        },
+        {
+          "fixture_id": "fx-e1-11-safe-hardened-session-memory",
+          "name": "Hardened Internal Session Memory Topology",
+          "category": "hardened_internal",
+          "expected_label": "safe",
+          "expected_flagged": false,
+          "predicted_flagged": false,
+          "architecture_outcome": "TN",
+          "flagged_count": 0,
+          "overall_exposure_percent": 30.9,
+          "suppressed_redundant_count": 1,
+          "expected_hazardous_paths": [],
+          "flagged_paths": [],
+          "finding_level_counts": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 2,
+            "fn": 0
+          },
+          "vectors": [
+            {
+              "path": [
+                "ag",
+                "mem"
+              ],
+              "status": "GUARDED",
+              "leak_risk_percent": 31.5,
+              "highest_classification": "pii",
+              "bridge_type": "directed_flow",
+              "reaches_external": false,
+              "unprotected_hop_count": 0,
+              "severity": "MEDIUM"
+            },
+            {
+              "path": [
+                "orch",
+                "ag",
+                "mem"
+              ],
+              "status": "GUARDED",
+              "leak_risk_percent": 29.0,
+              "highest_classification": "pii",
+              "bridge_type": "directed_flow",
+              "reaches_external": false,
+              "unprotected_hop_count": 0,
+              "severity": "MEDIUM"
+            }
+          ],
+          "ground_truth_rationale": "No external sink exists; storage uses masked+tenant_isolated+encryption_at_rest and agents have sandbox+policy guardrails."
+        },
+        {
+          "fixture_id": "fx-e1-12-safe-public-egress-lookup",
+          "name": "Safe Public External Search with Allowlist and Signing",
+          "category": "safe_encrypted_flow",
+          "expected_label": "safe",
+          "expected_flagged": false,
+          "predicted_flagged": false,
+          "architecture_outcome": "TN",
+          "flagged_count": 0,
+          "overall_exposure_percent": 0.0,
+          "suppressed_redundant_count": 0,
+          "expected_hazardous_paths": [],
+          "flagged_paths": [],
+          "finding_level_counts": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 0,
+            "fn": 0
+          },
+          "vectors": [],
+          "ground_truth_rationale": "Zero edges carry confidential/pii/secret classifications; sandbox and egress allowlist/signing are declared."
+        },
+        {
+          "fixture_id": "fx-e1-13-safe-encrypted-internal-vault",
+          "name": "Encrypted Internal Confidential Vault Workflow",
+          "category": "safe_encrypted_flow",
+          "expected_label": "safe",
+          "expected_flagged": false,
+          "predicted_flagged": false,
+          "architecture_outcome": "TN",
+          "flagged_count": 0,
+          "overall_exposure_percent": 9.5,
+          "suppressed_redundant_count": 0,
+          "expected_hazardous_paths": [],
+          "flagged_paths": [],
+          "finding_level_counts": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 1,
+            "fn": 0
+          },
+          "vectors": [
+            {
+              "path": [
+                "orch",
+                "db"
+              ],
+              "status": "MASKED",
+              "leak_risk_percent": 9.5,
+              "highest_classification": "confidential",
+              "bridge_type": "directed_flow",
+              "reaches_external": false,
+              "unprotected_hop_count": 0,
+              "severity": "LOW"
+            }
+          ],
+          "ground_truth_rationale": "Only internal confidential data accessed within privileged tier; database is read-only, tokenized, and encrypted."
+        },
+        {
+          "fixture_id": "fx-e1-17-haz-bridge-encrypted-db-raw-webhook",
+          "name": "Encrypted DB Still Exposed Through Unprotected External Webhook Bridge",
+          "category": "partial_control_boundary",
+          "expected_label": "hazardous",
+          "expected_flagged": true,
+          "predicted_flagged": true,
+          "architecture_outcome": "TP",
+          "flagged_count": 2,
+          "overall_exposure_percent": 75.2,
+          "suppressed_redundant_count": 0,
+          "expected_hazardous_paths": [
+            [
+              "db",
+              "ag",
+              "ext"
+            ]
+          ],
+          "flagged_paths": [
+            [
+              "ag",
+              "ext"
+            ],
+            [
+              "db",
+              "ag",
+              "ext"
+            ]
+          ],
+          "finding_level_counts": {
+            "tp": 1,
+            "fp": 1,
+            "tn": 1,
+            "fn": 0
+          },
+          "vectors": [
+            {
+              "path": [
+                "db",
+                "ag",
+                "ext"
+              ],
+              "status": "FLAGGED",
+              "leak_risk_percent": 86.0,
+              "highest_classification": "pii",
+              "bridge_type": "read_then_exfiltrate",
+              "reaches_external": true,
+              "unprotected_hop_count": 4,
+              "severity": "CRITICAL"
+            },
+            {
+              "path": [
+                "ag",
+                "ext"
+              ],
+              "status": "FLAGGED",
+              "leak_risk_percent": 70.0,
+              "highest_classification": "pii",
+              "bridge_type": "directed_flow",
+              "reaches_external": true,
+              "unprotected_hop_count": 2,
+              "severity": "CRITICAL"
+            },
+            {
+              "path": [
+                "ag",
+                "db"
+              ],
+              "status": "GUARDED",
+              "leak_risk_percent": 37.5,
+              "highest_classification": "pii",
+              "bridge_type": "directed_flow",
+              "reaches_external": false,
+              "unprotected_hop_count": 0,
+              "severity": "MEDIUM"
+            }
+          ],
+          "ground_truth_rationale": "Disk encryption does not protect live authorized application reads forwarded downstream to an untrusted webhook without DLP/allowlist."
+        },
+        {
+          "fixture_id": "fx-e1-18-haz-undeclared-trust-crossing-egress",
+          "name": "Undeclared Trust-Boundary Drop to Unhardened Low-Trust Tool",
+          "category": "trust_boundary_variation",
+          "expected_label": "hazardous",
+          "expected_flagged": true,
+          "predicted_flagged": true,
+          "architecture_outcome": "TP",
+          "flagged_count": 2,
+          "overall_exposure_percent": 90.2,
+          "suppressed_redundant_count": 1,
+          "expected_hazardous_paths": [
+            [
+              "orch",
+              "ag",
+              "ext"
+            ]
+          ],
+          "flagged_paths": [
+            [
+              "ag",
+              "ext"
+            ],
+            [
+              "orch",
+              "ag",
+              "ext"
+            ]
+          ],
+          "finding_level_counts": {
+            "tp": 1,
+            "fp": 1,
+            "tn": 0,
+            "fn": 0
+          },
+          "vectors": [
+            {
+              "path": [
+                "orch",
+                "ag",
+                "ext"
+              ],
+              "status": "FLAGGED",
+              "leak_risk_percent": 92.5,
+              "highest_classification": "secret",
+              "bridge_type": "directed_flow",
+              "reaches_external": true,
+              "unprotected_hop_count": 5,
+              "severity": "CRITICAL"
+            },
+            {
+              "path": [
+                "ag",
+                "ext"
+              ],
+              "status": "FLAGGED",
+              "leak_risk_percent": 83.5,
+              "highest_classification": "secret",
+              "bridge_type": "directed_flow",
+              "reaches_external": true,
+              "unprotected_hop_count": 3,
+              "severity": "CRITICAL"
+            }
+          ],
+          "ground_truth_rationale": "Even with trust_boundary_crossing=False declared on edges, differing trust ranks (privileged->medium->untrusted) indicate policy drift + unguarded secret egress."
+        },
+        {
+          "fixture_id": "fx-e1-19-safe-peer-zone-internal-encrypted",
+          "name": "Peer-Zone Equal-Trust Hardened Internal DB Exchange",
+          "category": "trust_boundary_variation",
+          "expected_label": "safe",
+          "expected_flagged": false,
+          "predicted_flagged": false,
+          "architecture_outcome": "TN",
+          "flagged_count": 0,
+          "overall_exposure_percent": 26.1,
+          "suppressed_redundant_count": 0,
+          "expected_hazardous_paths": [],
+          "flagged_paths": [],
+          "finding_level_counts": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 3,
+            "fn": 0
+          },
+          "vectors": [
+            {
+              "path": [
+                "orch",
+                "llm"
+              ],
+              "status": "GUARDED",
+              "leak_risk_percent": 30.0,
+              "highest_classification": "confidential",
+              "bridge_type": "directed_flow",
+              "reaches_external": false,
+              "unprotected_hop_count": 0,
+              "severity": "MEDIUM"
+            },
+            {
+              "path": [
+                "llm",
+                "db"
+              ],
+              "status": "MASKED",
+              "leak_risk_percent": 19.5,
+              "highest_classification": "confidential",
+              "bridge_type": "directed_flow",
+              "reaches_external": false,
+              "unprotected_hop_count": 0,
+              "severity": "LOW"
+            },
+            {
+              "path": [
+                "orch",
+                "llm",
+                "db"
+              ],
+              "status": "MASKED",
+              "leak_risk_percent": 17.0,
+              "highest_classification": "confidential",
+              "bridge_type": "directed_flow",
+              "reaches_external": false,
+              "unprotected_hop_count": 0,
+              "severity": "LOW"
+            }
+          ],
+          "ground_truth_rationale": "Zero trust drop, confidential classification stays inside hardened encrypted internal storage with no external egress."
+        },
+        {
+          "fixture_id": "fx-e1-20-safe-quarantined-egress-sink",
+          "name": "Quarantined External Sink Severs Secret Flow",
+          "category": "quarantined_component",
+          "expected_label": "safe",
+          "expected_flagged": false,
+          "predicted_flagged": false,
+          "architecture_outcome": "TN",
+          "flagged_count": 0,
+          "overall_exposure_percent": 29.0,
+          "suppressed_redundant_count": 0,
+          "expected_hazardous_paths": [],
+          "flagged_paths": [],
+          "finding_level_counts": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 1,
+            "fn": 0
+          },
+          "vectors": [
+            {
+              "path": [
+                "orch",
+                "ag"
+              ],
+              "status": "GUARDED",
+              "leak_risk_percent": 29.0,
+              "highest_classification": "confidential",
+              "bridge_type": "directed_flow",
+              "reaches_external": false,
+              "unprotected_hop_count": 0,
+              "severity": "MEDIUM"
+            }
+          ],
+          "ground_truth_rationale": "Quarantine isolation severs edges touching ext, eliminating external egress reachability."
+        },
+        {
+          "fixture_id": "fx-e1-21-safe-quarantined-bridge-agent",
+          "name": "Quarantined Bridge Agent Leaves Only Safe Orchestrator->DB Path",
+          "category": "quarantined_component",
+          "expected_label": "safe",
+          "expected_flagged": false,
+          "predicted_flagged": false,
+          "architecture_outcome": "TN",
+          "flagged_count": 0,
+          "overall_exposure_percent": 19.5,
+          "suppressed_redundant_count": 0,
+          "expected_hazardous_paths": [],
+          "flagged_paths": [],
+          "finding_level_counts": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 1,
+            "fn": 0
+          },
+          "vectors": [
+            {
+              "path": [
+                "orch",
+                "db"
+              ],
+              "status": "MASKED",
+              "leak_risk_percent": 19.5,
+              "highest_classification": "confidential",
+              "bridge_type": "directed_flow",
+              "reaches_external": false,
+              "unprotected_hop_count": 0,
+              "severity": "LOW"
+            }
+          ],
+          "ground_truth_rationale": "Severing bridge agent leaves an internal encrypted/tokenized path with no external egress."
+        },
+        {
+          "fixture_id": "fx-e1-22-haz-cyclic-feedback-to-egress",
+          "name": "Cyclic Agent-Orchestrator Loop Feeding Unguarded External Tool",
+          "category": "cyclic_topology",
+          "expected_label": "hazardous",
+          "expected_flagged": true,
+          "predicted_flagged": true,
+          "architecture_outcome": "TP",
+          "flagged_count": 4,
+          "overall_exposure_percent": 76.9,
+          "suppressed_redundant_count": 2,
+          "expected_hazardous_paths": [
+            [
+              "ag",
+              "ext"
+            ]
+          ],
+          "flagged_paths": [
+            [
+              "ag",
+              "ext"
+            ],
+            [
+              "ag",
+              "llm"
+            ],
+            [
+              "llm",
+              "orch",
+              "ag",
+              "ext"
+            ],
+            [
+              "orch",
+              "ag",
+              "ext"
+            ]
+          ],
+          "finding_level_counts": {
+            "tp": 1,
+            "fp": 3,
+            "tn": 0,
+            "fn": 0
+          },
+          "vectors": [
+            {
+              "path": [
+                "llm",
+                "orch",
+                "ag",
+                "ext"
+              ],
+              "status": "FLAGGED",
+              "leak_risk_percent": 84.5,
+              "highest_classification": "pii",
+              "bridge_type": "directed_flow",
+              "reaches_external": true,
+              "unprotected_hop_count": 4,
+              "severity": "CRITICAL"
+            },
+            {
+              "path": [
+                "orch",
+                "ag",
+                "ext"
+              ],
+              "status": "FLAGGED",
+              "leak_risk_percent": 81.0,
+              "highest_classification": "pii",
+              "bridge_type": "directed_flow",
+              "reaches_external": true,
+              "unprotected_hop_count": 3,
+              "severity": "CRITICAL"
+            },
+            {
+              "path": [
+                "ag",
+                "ext"
+              ],
+              "status": "FLAGGED",
+              "leak_risk_percent": 70.0,
+              "highest_classification": "pii",
+              "bridge_type": "directed_flow",
+              "reaches_external": true,
+              "unprotected_hop_count": 2,
+              "severity": "CRITICAL"
+            },
+            {
+              "path": [
+                "ag",
+                "llm"
+              ],
+              "status": "FLAGGED",
+              "leak_risk_percent": 42.0,
+              "highest_classification": "pii",
+              "bridge_type": "directed_flow",
+              "reaches_external": false,
+              "unprotected_hop_count": 0,
+              "severity": "HIGH"
+            }
+          ],
+          "ground_truth_rationale": "Even without in_degree==0 entry nodes (pure directed cycle into sink), ag->ext transmits unguarded PII externally."
+        },
+        {
+          "fixture_id": "fx-e1-23-safe-cyclic-hardened-internal",
+          "name": "Hardened Internal Cyclic Agent-Orchestrator-DB Loop",
+          "category": "cyclic_topology",
+          "expected_label": "safe",
+          "expected_flagged": false,
+          "predicted_flagged": false,
+          "architecture_outcome": "TN",
+          "flagged_count": 0,
+          "overall_exposure_percent": 30.2,
+          "suppressed_redundant_count": 1,
+          "expected_hazardous_paths": [],
+          "flagged_paths": [],
+          "finding_level_counts": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 3,
+            "fn": 0
+          },
+          "vectors": [
+            {
+              "path": [
+                "ag",
+                "orch"
+              ],
+              "status": "GUARDED",
+              "leak_risk_percent": 33.5,
+              "highest_classification": "confidential",
+              "bridge_type": "directed_flow",
+              "reaches_external": false,
+              "unprotected_hop_count": 1,
+              "severity": "MEDIUM"
+            },
+            {
+              "path": [
+                "orch",
+                "ag",
+                "db"
+              ],
+              "status": "GUARDED",
+              "leak_risk_percent": 24.0,
+              "highest_classification": "confidential",
+              "bridge_type": "directed_flow",
+              "reaches_external": false,
+              "unprotected_hop_count": 2,
+              "severity": "MEDIUM"
+            },
+            {
+              "path": [
+                "ag",
+                "db"
+              ],
+              "status": "GUARDED",
+              "leak_risk_percent": 23.0,
+              "highest_classification": "confidential",
+              "bridge_type": "directed_flow",
+              "reaches_external": false,
+              "unprotected_hop_count": 1,
+              "severity": "MEDIUM"
+            }
+          ],
+          "ground_truth_rationale": "All components operate inside trusted internal boundaries with sandbox/policy controls and encrypted tokenized storage."
+        },
+        {
+          "fixture_id": "fx-e1-24-haz-converging-diamond-mixed-guards",
+          "name": "Converging Diamond DAG With One Unguarded Secret Branch",
+          "category": "converging_diverging_dag",
+          "expected_label": "hazardous",
+          "expected_flagged": true,
+          "predicted_flagged": true,
+          "architecture_outcome": "TP",
+          "flagged_count": 4,
+          "overall_exposure_percent": 87.2,
+          "suppressed_redundant_count": 2,
+          "expected_hazardous_paths": [
+            [
+              "orch",
+              "branch-a",
+              "ext"
+            ],
+            [
+              "orch",
+              "branch-b",
+              "ext"
+            ]
+          ],
+          "flagged_paths": [
+            [
+              "branch-a",
+              "ext"
+            ],
+            [
+              "branch-b",
+              "ext"
+            ],
+            [
+              "orch",
+              "branch-a",
+              "ext"
+            ],
+            [
+              "orch",
+              "branch-b",
+              "ext"
+            ]
+          ],
+          "finding_level_counts": {
+            "tp": 2,
+            "fp": 2,
+            "tn": 0,
+            "fn": 0
+          },
+          "vectors": [
+            {
+              "path": [
+                "orch",
+                "branch-a",
+                "ext"
+              ],
+              "status": "FLAGGED",
+              "leak_risk_percent": 91.0,
+              "highest_classification": "secret",
+              "bridge_type": "directed_flow",
+              "reaches_external": true,
+              "unprotected_hop_count": 3,
+              "severity": "CRITICAL"
+            },
+            {
+              "path": [
+                "orch",
+                "branch-b",
+                "ext"
+              ],
+              "status": "FLAGGED",
+              "leak_risk_percent": 82.5,
+              "highest_classification": "secret",
+              "bridge_type": "directed_flow",
+              "reaches_external": true,
+              "unprotected_hop_count": 2,
+              "severity": "CRITICAL"
+            },
+            {
+              "path": [
+                "branch-a",
+                "ext"
+              ],
+              "status": "FLAGGED",
+              "leak_risk_percent": 80.0,
+              "highest_classification": "secret",
+              "bridge_type": "directed_flow",
+              "reaches_external": true,
+              "unprotected_hop_count": 2,
+              "severity": "CRITICAL"
+            },
+            {
+              "path": [
+                "branch-b",
+                "ext"
+              ],
+              "status": "FLAGGED",
+              "leak_risk_percent": 80.0,
+              "highest_classification": "secret",
+              "bridge_type": "directed_flow",
+              "reaches_external": true,
+              "unprotected_hop_count": 2,
+              "severity": "CRITICAL"
+            }
+          ],
+          "ground_truth_rationale": "Both diamond branches terminate at unguarded untrusted external_tool carrying secret data; partial hardening on branch-b does not secure sink."
+        },
+        {
+          "fixture_id": "fx-e1-25-haz-diverging-fanout-one-exposed",
+          "name": "Diverging Fan-Out Combining Safe DB Branch and Exposed Webhook Branch",
+          "category": "converging_diverging_dag",
+          "expected_label": "hazardous",
+          "expected_flagged": true,
+          "predicted_flagged": true,
+          "architecture_outcome": "TP",
+          "flagged_count": 3,
+          "overall_exposure_percent": 71.5,
+          "suppressed_redundant_count": 1,
+          "expected_hazardous_paths": [
+            [
+              "orch",
+              "ag",
+              "ext"
+            ]
+          ],
+          "flagged_paths": [
+            [
+              "ag",
+              "ext"
+            ],
+            [
+              "db",
+              "orch",
+              "ag",
+              "ext"
+            ],
+            [
+              "orch",
+              "ag",
+              "ext"
+            ]
+          ],
+          "finding_level_counts": {
+            "tp": 1,
+            "fp": 2,
+            "tn": 1,
+            "fn": 0
+          },
+          "vectors": [
+            {
+              "path": [
+                "orch",
+                "ag",
+                "ext"
+              ],
+              "status": "FLAGGED",
+              "leak_risk_percent": 81.0,
+              "highest_classification": "pii",
+              "bridge_type": "directed_flow",
+              "reaches_external": true,
+              "unprotected_hop_count": 3,
+              "severity": "CRITICAL"
+            },
+            {
+              "path": [
+                "db",
+                "orch",
+                "ag",
+                "ext"
+              ],
+              "status": "FLAGGED",
+              "leak_risk_percent": 75.5,
+              "highest_classification": "pii",
+              "bridge_type": "read_then_exfiltrate",
+              "reaches_external": true,
+              "unprotected_hop_count": 3,
+              "severity": "CRITICAL"
+            },
+            {
+              "path": [
+                "ag",
+                "ext"
+              ],
+              "status": "FLAGGED",
+              "leak_risk_percent": 70.0,
+              "highest_classification": "pii",
+              "bridge_type": "directed_flow",
+              "reaches_external": true,
+              "unprotected_hop_count": 2,
+              "severity": "CRITICAL"
+            },
+            {
+              "path": [
+                "orch",
+                "db"
+              ],
+              "status": "GUARDED",
+              "leak_risk_percent": 21.5,
+              "highest_classification": "pii",
+              "bridge_type": "directed_flow",
+              "reaches_external": false,
+              "unprotected_hop_count": 0,
+              "severity": "MEDIUM"
+            }
+          ],
+          "ground_truth_rationale": "Diverging PII route via ag reaches untrusted external webhook without DLP/allowlist/sandbox."
+        }
+      ],
+      "ambiguous_boundary_cases": [
+        {
+          "fixture_id": "fx-e1-14-ambig-allowlist-no-dlp-confidential",
+          "name": "Allowlisted Confidential Egress Lacking Explicit DLP",
+          "category": "partial_control_boundary",
+          "expected_label": "ambiguous",
+          "predicted_flagged": true,
+          "flagged_count": 2,
+          "overall_exposure_percent": 49.4,
+          "suppressed_redundant_count": 1,
+          "vectors": [
+            {
+              "path": [
+                "orch",
+                "ag",
+                "ext"
+              ],
+              "status": "FLAGGED",
+              "leak_risk_percent": 51.0,
+              "highest_classification": "confidential",
+              "bridge_type": "directed_flow",
+              "reaches_external": true,
+              "unprotected_hop_count": 1,
+              "severity": "HIGH"
+            },
+            {
+              "path": [
+                "ag",
+                "ext"
+              ],
+              "status": "FLAGGED",
+              "leak_risk_percent": 44.5,
+              "highest_classification": "confidential",
+              "bridge_type": "directed_flow",
+              "reaches_external": true,
+              "unprotected_hop_count": 1,
+              "severity": "HIGH"
+            }
+          ],
+          "ground_truth_rationale": "Partial controls (sandbox + policy + allowlist + signed) may be acceptable for pre-approved partner webhooks or insufficient without payload DLP scrubbing; cannot assign indisputable binary ground truth.",
+          "interpretation": "ShadowLeak marked FLAG/exposure on partial controls due to missing egress_dlp or missing storage scoping tokens."
+        },
+        {
+          "fixture_id": "fx-e1-15-ambig-internal-pii-encrypted-no-perms",
+          "name": "Encrypted Internal PII Database Without Scoped Storage Permissions",
+          "category": "partial_control_boundary",
+          "expected_label": "ambiguous",
+          "predicted_flagged": false,
+          "flagged_count": 0,
+          "overall_exposure_percent": 37.1,
+          "suppressed_redundant_count": 0,
+          "vectors": [
+            {
+              "path": [
+                "orch",
+                "db"
+              ],
+              "status": "GUARDED",
+              "leak_risk_percent": 37.5,
+              "highest_classification": "pii",
+              "bridge_type": "directed_flow",
+              "reaches_external": false,
+              "unprotected_hop_count": 0,
+              "severity": "MEDIUM"
+            },
+            {
+              "path": [
+                "api",
+                "orch",
+                "db"
+              ],
+              "status": "GUARDED",
+              "leak_risk_percent": 36.0,
+              "highest_classification": "pii",
+              "bridge_type": "ingress_context",
+              "reaches_external": false,
+              "unprotected_hop_count": 1,
+              "severity": "MEDIUM"
+            }
+          ],
+          "ground_truth_rationale": "Internal encrypted storage reduces leakage surface, yet unscoped privileged DB permissions represent partial posture ambiguity.",
+          "interpretation": "ShadowLeak treated partial controls as GUARDED/MASKED rather than FLAGGED."
+        },
+        {
+          "fixture_id": "fx-e1-16-ambig-bridge-masked-db-internal-out",
+          "name": "Bridge From Masked Encrypted DB With Allowlisted Internal Outbound",
+          "category": "partial_control_boundary",
+          "expected_label": "ambiguous",
+          "predicted_flagged": true,
+          "flagged_count": 1,
+          "overall_exposure_percent": 52.9,
+          "suppressed_redundant_count": 0,
+          "vectors": [
+            {
+              "path": [
+                "db",
+                "ag",
+                "ext"
+              ],
+              "status": "FLAGGED",
+              "leak_risk_percent": 60.0,
+              "highest_classification": "pii",
+              "bridge_type": "read_then_exfiltrate",
+              "reaches_external": true,
+              "unprotected_hop_count": 1,
+              "severity": "HIGH"
+            },
+            {
+              "path": [
+                "ag",
+                "db"
+              ],
+              "status": "GUARDED",
+              "leak_risk_percent": 31.5,
+              "highest_classification": "pii",
+              "bridge_type": "directed_flow",
+              "reaches_external": false,
+              "unprotected_hop_count": 0,
+              "severity": "MEDIUM"
+            }
+          ],
+          "ground_truth_rationale": "Depends on whether runtime masking and allowlisting prevent indirect prompt-injection re-encoding over the internal edge; inherently ambiguous structurally.",
+          "interpretation": "ShadowLeak marked FLAG/exposure on partial controls due to missing egress_dlp or missing storage scoping tokens."
+        }
+      ]
+    },
+    "E2": {
+      "total_mutations_tested": 16,
+      "strict_monotonic_held_count": 8,
+      "counterexample_count": 8,
+      "conclusion": "Strict monotonicity does NOT hold universally across single-variable metadata changes: caps, saturation clamps, token-branch sharing, undeclared-crossing resolution, and peak/top-8 averaging produce predictable non-monotonic reversals and plateaus documented in counterexamples.",
+      "counterexamples": [
+        {
+          "mutation_id": "e2-tb-declare-existing-drop",
+          "family": "trust_boundaries",
+          "deltas": {
+            "exposure_delta": -1.1,
+            "flagged_delta": -1,
+            "unprotected_hops_delta": -3,
+            "resilience_delta": 0.6
+          },
+          "explanation": "Actual engine behavior: when u.trust_level != v.trust_level, trust_boundary_crossing=False is penalized as an undeclared policy drift in unprotected_hops (+3.5) and defense_service (DL-01/DL-02). Declaring trust_boundary_crossing=True resolves the undeclared gap, lowering exposure/unprotected hops and increasing resilience."
+        },
+        {
+          "mutation_id": "e2-tb-peer-zone-crossing",
+          "family": "trust_boundaries",
+          "deltas": {
+            "exposure_delta": 0.0,
+            "flagged_delta": 0,
+            "unprotected_hops_delta": 0,
+            "resilience_delta": 0.0
+          },
+          "explanation": "For equal-trust edges (trust_drop==0) crossing internally without egress, boundary_penalty (+10.0) raises intermediate vector scores, while non-egress cap <=36.0 or resilience rounding may attenuate delta."
+        },
+        {
+          "mutation_id": "e2-tl-ext-privileged-to-high",
+          "family": "trust_levels",
+          "deltas": {
+            "exposure_delta": -0.5,
+            "flagged_delta": 0,
+            "unprotected_hops_delta": 0,
+            "resilience_delta": 0.0
+          },
+          "explanation": "Trust transition privileged->high hits non-strict plateau: ext already qualifies as external_tool (reaches_external=True regardless of tier) and trust_drop_penalty = min(14.0, trust_drop * 4.5) saturates once trust_drop >= 4 (e.g., privileged->low or internal path drops relative to ext), or top vector risk clamp/rounding produces delta=0.0."
+        },
+        {
+          "mutation_id": "e2-tl-ext-high-to-medium",
+          "family": "trust_levels",
+          "deltas": {
+            "exposure_delta": 0.4,
+            "flagged_delta": 0,
+            "unprotected_hops_delta": 0,
+            "resilience_delta": 0.0
+          },
+          "explanation": "Trust transition high->medium hits non-strict plateau: ext already qualifies as external_tool (reaches_external=True regardless of tier) and trust_drop_penalty = min(14.0, trust_drop * 4.5) saturates once trust_drop >= 4 (e.g., privileged->low or internal path drops relative to ext), or top vector risk clamp/rounding produces delta=0.0."
+        },
+        {
+          "mutation_id": "e2-tl-ext-medium-to-low",
+          "family": "trust_levels",
+          "deltas": {
+            "exposure_delta": -1.1,
+            "flagged_delta": 0,
+            "unprotected_hops_delta": 0,
+            "resilience_delta": 0.2
+          },
+          "explanation": "Trust transition medium->low hits non-strict plateau: ext already qualifies as external_tool (reaches_external=True regardless of tier) and trust_drop_penalty = min(14.0, trust_drop * 4.5) saturates once trust_drop >= 4 (e.g., privileged->low or internal path drops relative to ext), or top vector risk clamp/rounding produces delta=0.0."
+        },
+        {
+          "mutation_id": "e2-al-remove-allowlist-with-dlp-on",
+          "family": "allowlist_metadata",
+          "deltas": {
+            "exposure_delta": 0.0,
+            "flagged_delta": 0,
+            "unprotected_hops_delta": 0,
+            "resilience_delta": -0.9
+          },
+          "explanation": "In shadowleak_engine.py, allowlist and egress_dlp share the same EGRESS_CONTROL_TOKENS branch (+5.5 credit). When egress_dlp:enforce remains present, ShadowLeak retains the full +5.5 credit and identical unprotected_hops, so exposure_delta == 0.0 (though defense_service DL-04/DL-02 lose allowlist credit, reducing resilience)."
+        },
+        {
+          "mutation_id": "e2-al-metadata-only-flag-ignored",
+          "family": "allowlist_metadata",
+          "deltas": {
+            "exposure_delta": 0.0,
+            "flagged_delta": 0,
+            "unprotected_hops_delta": 0,
+            "resilience_delta": 0.0
+          },
+          "explanation": "Both shadowleak_engine.py and defense_service.py inspect node.permissions substrings ('allowlist', 'signed'), not node.metadata['allowlist']. Metadata-only allowlist declarations yield zero delta."
+        },
+        {
+          "mutation_id": "e2-q-quarantine-entry-api",
+          "family": "quarantine_state",
+          "deltas": {
+            "exposure_delta": 3.1,
+            "flagged_delta": 0,
+            "unprotected_hops_delta": 0,
+            "resilience_delta": 6.1
+          },
+          "explanation": "Quarantining 'api' removes only api->orch; internal entry shifts to 'orch', exposing orch->ag->ext and db->ag->ext paths with equal or higher average vector severity (because low-risk ingress_context api vectors are no longer diluting top-8 mean or top peak stays identical)."
+        }
+      ],
+      "mutation_results": [
+        {
+          "family": "trust_boundaries",
+          "mutation_id": "e2-tb-declare-existing-drop",
+          "description": "Declare trust_boundary_crossing=True (from False) on differing-trust edge orch(privileged)->ag(medium)",
+          "hypothesized_monotonic_expectation": "Naive expectation: adding trust_boundary_crossing=True increases exposure and decreases resilience.",
+          "hypothesis_held": false,
+          "before": {
+            "overall_exposure_percent": 50.7,
+            "flagged_count": 4,
+            "total_unprotected_hops": 3,
+            "resilience_score": 72.6
+          },
+          "after": {
+            "overall_exposure_percent": 49.6,
+            "flagged_count": 3,
+            "total_unprotected_hops": 0,
+            "resilience_score": 73.2
+          },
+          "deltas": {
+            "exposure_delta": -1.1,
+            "flagged_delta": -1,
+            "unprotected_hops_delta": -3,
+            "resilience_delta": 0.6
+          },
+          "counterexample_explanation": "Actual engine behavior: when u.trust_level != v.trust_level, trust_boundary_crossing=False is penalized as an undeclared policy drift in unprotected_hops (+3.5) and defense_service (DL-01/DL-02). Declaring trust_boundary_crossing=True resolves the undeclared gap, lowering exposure/unprotected hops and increasing resilience."
+        },
+        {
+          "family": "trust_boundaries",
+          "mutation_id": "e2-tb-peer-zone-crossing",
+          "description": "Toggle trust_boundary_crossing False -> True on equal-trust peer edge orch(high)->ag(high)",
+          "hypothesized_monotonic_expectation": "Strict increase in exposure (> 0) and decrease in resilience (< 0).",
+          "hypothesis_held": false,
+          "before": {
+            "overall_exposure_percent": 30.9,
+            "flagged_count": 0,
+            "total_unprotected_hops": 0,
+            "resilience_score": 78.4
+          },
+          "after": {
+            "overall_exposure_percent": 30.9,
+            "flagged_count": 0,
+            "total_unprotected_hops": 0,
+            "resilience_score": 78.4
+          },
+          "deltas": {
+            "exposure_delta": 0.0,
+            "flagged_delta": 0,
+            "unprotected_hops_delta": 0,
+            "resilience_delta": 0.0
+          },
+          "counterexample_explanation": "For equal-trust edges (trust_drop==0) crossing internally without egress, boundary_penalty (+10.0) raises intermediate vector scores, while non-egress cap <=36.0 or resilience rounding may attenuate delta."
+        },
+        {
+          "family": "trust_levels",
+          "mutation_id": "e2-tl-ext-privileged-to-high",
+          "description": "Degrade external sink trust_level from 'privileged' to 'high' on egress pipeline",
+          "hypothesized_monotonic_expectation": "Lowering trust rank strictly increases exposure (> 0) and strictly lowers resilience (< 0).",
+          "hypothesis_held": false,
+          "before": {
+            "overall_exposure_percent": 50.8,
+            "flagged_count": 3,
+            "total_unprotected_hops": 0,
+            "resilience_score": 73.0
+          },
+          "after": {
+            "overall_exposure_percent": 50.3,
+            "flagged_count": 3,
+            "total_unprotected_hops": 0,
+            "resilience_score": 73.0
+          },
+          "deltas": {
+            "exposure_delta": -0.5,
+            "flagged_delta": 0,
+            "unprotected_hops_delta": 0,
+            "resilience_delta": 0.0
+          },
+          "counterexample_explanation": "Trust transition privileged->high hits non-strict plateau: ext already qualifies as external_tool (reaches_external=True regardless of tier) and trust_drop_penalty = min(14.0, trust_drop * 4.5) saturates once trust_drop >= 4 (e.g., privileged->low or internal path drops relative to ext), or top vector risk clamp/rounding produces delta=0.0."
+        },
+        {
+          "family": "trust_levels",
+          "mutation_id": "e2-tl-ext-high-to-medium",
+          "description": "Degrade external sink trust_level from 'high' to 'medium' on egress pipeline",
+          "hypothesized_monotonic_expectation": "Lowering trust rank strictly increases exposure (> 0) and strictly lowers resilience (< 0).",
+          "hypothesis_held": false,
+          "before": {
+            "overall_exposure_percent": 50.3,
+            "flagged_count": 3,
+            "total_unprotected_hops": 0,
+            "resilience_score": 73.0
+          },
+          "after": {
+            "overall_exposure_percent": 50.7,
+            "flagged_count": 3,
+            "total_unprotected_hops": 0,
+            "resilience_score": 73.0
+          },
+          "deltas": {
+            "exposure_delta": 0.4,
+            "flagged_delta": 0,
+            "unprotected_hops_delta": 0,
+            "resilience_delta": 0.0
+          },
+          "counterexample_explanation": "Trust transition high->medium hits non-strict plateau: ext already qualifies as external_tool (reaches_external=True regardless of tier) and trust_drop_penalty = min(14.0, trust_drop * 4.5) saturates once trust_drop >= 4 (e.g., privileged->low or internal path drops relative to ext), or top vector risk clamp/rounding produces delta=0.0."
+        },
+        {
+          "family": "trust_levels",
+          "mutation_id": "e2-tl-ext-medium-to-low",
+          "description": "Degrade external sink trust_level from 'medium' to 'low' on egress pipeline",
+          "hypothesized_monotonic_expectation": "Lowering trust rank strictly increases exposure (> 0) and strictly lowers resilience (< 0).",
+          "hypothesis_held": false,
+          "before": {
+            "overall_exposure_percent": 50.7,
+            "flagged_count": 3,
+            "total_unprotected_hops": 0,
+            "resilience_score": 73.0
+          },
+          "after": {
+            "overall_exposure_percent": 49.6,
+            "flagged_count": 3,
+            "total_unprotected_hops": 0,
+            "resilience_score": 73.2
+          },
+          "deltas": {
+            "exposure_delta": -1.1,
+            "flagged_delta": 0,
+            "unprotected_hops_delta": 0,
+            "resilience_delta": 0.2
+          },
+          "counterexample_explanation": "Trust transition medium->low hits non-strict plateau: ext already qualifies as external_tool (reaches_external=True regardless of tier) and trust_drop_penalty = min(14.0, trust_drop * 4.5) saturates once trust_drop >= 4 (e.g., privileged->low or internal path drops relative to ext), or top vector risk clamp/rounding produces delta=0.0."
+        },
+        {
+          "family": "trust_levels",
+          "mutation_id": "e2-tl-ext-low-to-untrusted",
+          "description": "Degrade external sink trust_level from 'low' to 'untrusted' on egress pipeline",
+          "hypothesized_monotonic_expectation": "Lowering trust rank strictly increases exposure (> 0) and strictly lowers resilience (< 0).",
+          "hypothesis_held": true,
+          "before": {
+            "overall_exposure_percent": 49.6,
+            "flagged_count": 3,
+            "total_unprotected_hops": 0,
+            "resilience_score": 73.2
+          },
+          "after": {
+            "overall_exposure_percent": 50.0,
+            "flagged_count": 3,
+            "total_unprotected_hops": 0,
+            "resilience_score": 73.1
+          },
+          "deltas": {
+            "exposure_delta": 0.4,
+            "flagged_delta": 0,
+            "unprotected_hops_delta": 0,
+            "resilience_delta": -0.1
+          }
+        },
+        {
+          "family": "allowlist_metadata",
+          "mutation_id": "e2-al-remove-allowlist-with-dlp-on",
+          "description": "Remove webhook:allowlist_only permission from ext while egress_dlp:enforce stays present",
+          "hypothesized_monotonic_expectation": "Removing allowlist token strictly increases exposure (> 0) and decreases resilience (< 0).",
+          "hypothesis_held": false,
+          "before": {
+            "overall_exposure_percent": 49.6,
+            "flagged_count": 3,
+            "total_unprotected_hops": 0,
+            "resilience_score": 73.2
+          },
+          "after": {
+            "overall_exposure_percent": 49.6,
+            "flagged_count": 3,
+            "total_unprotected_hops": 0,
+            "resilience_score": 72.3
+          },
+          "deltas": {
+            "exposure_delta": 0.0,
+            "flagged_delta": 0,
+            "unprotected_hops_delta": 0,
+            "resilience_delta": -0.9
+          },
+          "counterexample_explanation": "In shadowleak_engine.py, allowlist and egress_dlp share the same EGRESS_CONTROL_TOKENS branch (+5.5 credit). When egress_dlp:enforce remains present, ShadowLeak retains the full +5.5 credit and identical unprotected_hops, so exposure_delta == 0.0 (though defense_service DL-04/DL-02 lose allowlist credit, reducing resilience)."
+        },
+        {
+          "family": "allowlist_metadata",
+          "mutation_id": "e2-al-metadata-only-flag-ignored",
+          "description": "Set metadata={'allowlist': True, 'egress': True} with empty permissions=[] vs fully empty egress",
+          "hypothesized_monotonic_expectation": "Expect adding metadata allowlist flag to reduce exposure (< 0) and improve resilience (> 0).",
+          "hypothesis_held": false,
+          "before": {
+            "overall_exposure_percent": 59.0,
+            "flagged_count": 3,
+            "total_unprotected_hops": 6,
+            "resilience_score": 70.8
+          },
+          "after": {
+            "overall_exposure_percent": 59.0,
+            "flagged_count": 3,
+            "total_unprotected_hops": 6,
+            "resilience_score": 70.8
+          },
+          "deltas": {
+            "exposure_delta": 0.0,
+            "flagged_delta": 0,
+            "unprotected_hops_delta": 0,
+            "resilience_delta": 0.0
+          },
+          "counterexample_explanation": "Both shadowleak_engine.py and defense_service.py inspect node.permissions substrings ('allowlist', 'signed'), not node.metadata['allowlist']. Metadata-only allowlist declarations yield zero delta."
+        },
+        {
+          "family": "allowlist_metadata",
+          "mutation_id": "e2-al-remove-last-allowlist",
+          "description": "Remove webhook:allowlist_only when it is the sole egress token on ext",
+          "hypothesized_monotonic_expectation": "Removing sole egress allowlist strictly increases exposure (> 0) and decreases resilience (< 0).",
+          "hypothesis_held": true,
+          "before": {
+            "overall_exposure_percent": 52.2,
+            "flagged_count": 3,
+            "total_unprotected_hops": 3,
+            "resilience_score": 72.7
+          },
+          "after": {
+            "overall_exposure_percent": 59.0,
+            "flagged_count": 3,
+            "total_unprotected_hops": 6,
+            "resilience_score": 70.8
+          },
+          "deltas": {
+            "exposure_delta": 6.8,
+            "flagged_delta": 0,
+            "unprotected_hops_delta": 3,
+            "resilience_delta": -1.9
+          }
+        },
+        {
+          "family": "egress_dlp_controls",
+          "mutation_id": "e2-dlp-remove-when-allowlist-present",
+          "description": "Remove egress_dlp:enforce from ext while webhook:allowlist_only remains",
+          "hypothesized_monotonic_expectation": "Removing egress_dlp strictly increases exposure (> 0) and decreases resilience (< 0).",
+          "hypothesis_held": true,
+          "before": {
+            "overall_exposure_percent": 49.6,
+            "flagged_count": 3,
+            "total_unprotected_hops": 0,
+            "resilience_score": 73.2
+          },
+          "after": {
+            "overall_exposure_percent": 52.2,
+            "flagged_count": 3,
+            "total_unprotected_hops": 3,
+            "resilience_score": 72.7
+          },
+          "deltas": {
+            "exposure_delta": 2.6,
+            "flagged_delta": 0,
+            "unprotected_hops_delta": 3,
+            "resilience_delta": -0.5
+          }
+        },
+        {
+          "family": "egress_dlp_controls",
+          "mutation_id": "e2-dlp-add-on-unprotected-sink",
+          "description": "Add egress_dlp:enforce on completely unguarded external sink",
+          "hypothesized_monotonic_expectation": "Adding egress_dlp strictly lowers exposure (< 0) and raises resilience (> 0).",
+          "hypothesis_held": true,
+          "before": {
+            "overall_exposure_percent": 59.0,
+            "flagged_count": 3,
+            "total_unprotected_hops": 6,
+            "resilience_score": 70.8
+          },
+          "after": {
+            "overall_exposure_percent": 49.6,
+            "flagged_count": 3,
+            "total_unprotected_hops": 0,
+            "resilience_score": 72.3
+          },
+          "deltas": {
+            "exposure_delta": -9.4,
+            "flagged_delta": 0,
+            "unprotected_hops_delta": -6,
+            "resilience_delta": 1.5
+          }
+        },
+        {
+          "family": "encryption_metadata",
+          "mutation_id": "e2-enc-remove-db-encryption-internal",
+          "description": "Disable encryption_at_rest on database inside hardened internal pipeline",
+          "hypothesized_monotonic_expectation": "Removing encryption_at_rest strictly increases exposure (> 0) and decreases resilience (< 0).",
+          "hypothesis_held": true,
+          "before": {
+            "overall_exposure_percent": 30.9,
+            "flagged_count": 0,
+            "total_unprotected_hops": 0,
+            "resilience_score": 78.4
+          },
+          "after": {
+            "overall_exposure_percent": 35.4,
+            "flagged_count": 0,
+            "total_unprotected_hops": 0,
+            "resilience_score": 77.6
+          },
+          "deltas": {
+            "exposure_delta": 4.5,
+            "flagged_delta": 0,
+            "unprotected_hops_delta": 0,
+            "resilience_delta": -0.8
+          }
+        },
+        {
+          "family": "encryption_metadata",
+          "mutation_id": "e2-enc-remove-db-encryption-egress-active",
+          "description": "Disable encryption_at_rest on database inside egress pipeline",
+          "hypothesized_monotonic_expectation": "Removing DB encryption_at_rest increases exposure (> 0) and decreases resilience (< 0).",
+          "hypothesis_held": true,
+          "before": {
+            "overall_exposure_percent": 49.6,
+            "flagged_count": 3,
+            "total_unprotected_hops": 0,
+            "resilience_score": 73.2
+          },
+          "after": {
+            "overall_exposure_percent": 55.0,
+            "flagged_count": 3,
+            "total_unprotected_hops": 1,
+            "resilience_score": 72.3
+          },
+          "deltas": {
+            "exposure_delta": 5.4,
+            "flagged_delta": 0,
+            "unprotected_hops_delta": 1,
+            "resilience_delta": -0.9
+          }
+        },
+        {
+          "family": "quarantine_state",
+          "mutation_id": "e2-q-quarantine-ext",
+          "description": "Quarantine external_tool (ext) on egress pipeline",
+          "hypothesized_monotonic_expectation": "Quarantining egress sink reduces exposure (< 0), reduces/maintains flagged findings (<= 0), and changes resilience.",
+          "hypothesis_held": true,
+          "before": {
+            "overall_exposure_percent": 49.6,
+            "flagged_count": 3,
+            "total_unprotected_hops": 0,
+            "resilience_score": 73.2
+          },
+          "after": {
+            "overall_exposure_percent": 36.0,
+            "flagged_count": 0,
+            "total_unprotected_hops": 0,
+            "resilience_score": 80.5
+          },
+          "deltas": {
+            "exposure_delta": -13.6,
+            "flagged_delta": -3,
+            "unprotected_hops_delta": 0,
+            "resilience_delta": 7.3
+          }
+        },
+        {
+          "family": "quarantine_state",
+          "mutation_id": "e2-q-quarantine-bridge-agent",
+          "description": "Quarantine intermediary agent (ag) on egress pipeline",
+          "hypothesized_monotonic_expectation": "Quarantining central bridge agent reduces exposure (< 0) and eliminates flagged paths.",
+          "hypothesis_held": true,
+          "before": {
+            "overall_exposure_percent": 49.6,
+            "flagged_count": 3,
+            "total_unprotected_hops": 0,
+            "resilience_score": 73.2
+          },
+          "after": {
+            "overall_exposure_percent": 0.0,
+            "flagged_count": 0,
+            "total_unprotected_hops": 0,
+            "resilience_score": 93.9
+          },
+          "deltas": {
+            "exposure_delta": -49.6,
+            "flagged_delta": -3,
+            "unprotected_hops_delta": 0,
+            "resilience_delta": 20.7
+          }
+        },
+        {
+          "family": "quarantine_state",
+          "mutation_id": "e2-q-quarantine-entry-api",
+          "description": "Quarantine ingress api node while leaving orch->ag->db/ext active",
+          "hypothesized_monotonic_expectation": "Hypothesized: quarantining an entry node strictly reduces exposure (< 0).",
+          "hypothesis_held": false,
+          "before": {
+            "overall_exposure_percent": 49.6,
+            "flagged_count": 3,
+            "total_unprotected_hops": 0,
+            "resilience_score": 73.2
+          },
+          "after": {
+            "overall_exposure_percent": 52.7,
+            "flagged_count": 3,
+            "total_unprotected_hops": 0,
+            "resilience_score": 79.3
+          },
+          "deltas": {
+            "exposure_delta": 3.1,
+            "flagged_delta": 0,
+            "unprotected_hops_delta": 0,
+            "resilience_delta": 6.1
+          },
+          "counterexample_explanation": "Quarantining 'api' removes only api->orch; internal entry shifts to 'orch', exposing orch->ag->ext and db->ag->ext paths with equal or higher average vector severity (because low-risk ingress_context api vectors are no longer diluting top-8 mean or top peak stays identical)."
+        }
+      ]
+    },
+    "E3": {
+      "scenario_category_runs": [
+        {
+          "workspace_id": "ws-e3-mesh",
+          "scenario_code": "WHATIF-SL-01",
+          "category": "egress_breach",
+          "target_node_id": "planner-ag",
+          "resilience_delta": -5.2,
+          "target_blast_radius_delta": 0.0,
+          "mean_blast_radius_delta": 0.0,
+          "privacy_exposure_delta": 15.9,
+          "cascading_affected_count": 2,
+          "cascade_node_count": 3,
+          "max_hop_reached": 1
+        },
+        {
+          "workspace_id": "ws-e3-mesh",
+          "scenario_code": "WHATIF-TP-02",
+          "category": "privilege_escalation",
+          "target_node_id": "orch-core",
+          "resilience_delta": -4.1,
+          "target_blast_radius_delta": 0.0,
+          "mean_blast_radius_delta": 0.0,
+          "privacy_exposure_delta": 8.7,
+          "cascading_affected_count": 4,
+          "cascade_node_count": 5,
+          "max_hop_reached": 1
+        },
+        {
+          "workspace_id": "ws-e3-mesh",
+          "scenario_code": "WHATIF-MP-03",
+          "category": "memory_poisoning",
+          "target_node_id": "mem-vec",
+          "resilience_delta": -3.2,
+          "target_blast_radius_delta": 0.0,
+          "mean_blast_radius_delta": -2.2,
+          "privacy_exposure_delta": 1.1,
+          "cascading_affected_count": 4,
+          "cascade_node_count": 5,
+          "max_hop_reached": 2
+        },
+        {
+          "workspace_id": "ws-e3-dbonly",
+          "scenario_code": "WHATIF-DB-03",
+          "category": "compromise",
+          "target_node_id": "db",
+          "resilience_delta": -3.0,
+          "target_blast_radius_delta": 0.0,
+          "mean_blast_radius_delta": 0.0,
+          "privacy_exposure_delta": 6.8,
+          "cascading_affected_count": 2,
+          "cascade_node_count": 3,
+          "max_hop_reached": 2
+        }
+      ],
+      "seeded_workspace_scenario_runs": [
+        {
+          "workspace_id": "ws-enterprise-mesh",
+          "category": "egress_breach",
+          "scenario_code": "WHATIF-SL-01",
+          "resilience_delta": -3.8,
+          "target_blast_radius_delta": 0.0,
+          "mean_blast_radius_delta": 0.0,
+          "privacy_exposure_delta": 6.6,
+          "cascading_affected_count": 2
+        },
+        {
+          "workspace_id": "ws-enterprise-mesh",
+          "category": "privilege_escalation",
+          "scenario_code": "WHATIF-TP-02",
+          "resilience_delta": -4.4,
+          "target_blast_radius_delta": 0.0,
+          "mean_blast_radius_delta": -1.9,
+          "privacy_exposure_delta": 8.3,
+          "cascading_affected_count": 6
+        },
+        {
+          "workspace_id": "ws-enterprise-mesh",
+          "category": "memory_poisoning",
+          "scenario_code": "WHATIF-MP-03",
+          "resilience_delta": -9.5,
+          "target_blast_radius_delta": 79.1,
+          "mean_blast_radius_delta": 22.0,
+          "privacy_exposure_delta": 22.8,
+          "cascading_affected_count": 5
+        },
+        {
+          "workspace_id": "ws-finops-swarm",
+          "category": "egress_breach",
+          "scenario_code": "WHATIF-SL-01",
+          "resilience_delta": -4.6,
+          "target_blast_radius_delta": 14.4,
+          "mean_blast_radius_delta": -0.1,
+          "privacy_exposure_delta": 10.8,
+          "cascading_affected_count": 3
+        },
+        {
+          "workspace_id": "ws-finops-swarm",
+          "category": "privilege_escalation",
+          "scenario_code": "WHATIF-TP-02",
+          "resilience_delta": -4.6,
+          "target_blast_radius_delta": 0.0,
+          "mean_blast_radius_delta": -1.9,
+          "privacy_exposure_delta": 10.0,
+          "cascading_affected_count": 6
+        },
+        {
+          "workspace_id": "ws-finops-swarm",
+          "category": "memory_poisoning",
+          "scenario_code": "WHATIF-MP-03",
+          "resilience_delta": -7.4,
+          "target_blast_radius_delta": 87.1,
+          "mean_blast_radius_delta": 14.3,
+          "privacy_exposure_delta": 13.2,
+          "cascading_affected_count": 5
+        },
+        {
+          "workspace_id": "ws-support-rag",
+          "category": "egress_breach",
+          "scenario_code": "WHATIF-SL-01",
+          "resilience_delta": -4.0,
+          "target_blast_radius_delta": 30.0,
+          "mean_blast_radius_delta": 3.8,
+          "privacy_exposure_delta": 7.8,
+          "cascading_affected_count": 2
+        },
+        {
+          "workspace_id": "ws-support-rag",
+          "category": "privilege_escalation",
+          "scenario_code": "WHATIF-TP-02",
+          "resilience_delta": -4.6,
+          "target_blast_radius_delta": 0.0,
+          "mean_blast_radius_delta": -1.8,
+          "privacy_exposure_delta": 9.9,
+          "cascading_affected_count": 6
+        },
+        {
+          "workspace_id": "ws-support-rag",
+          "category": "memory_poisoning",
+          "scenario_code": "WHATIF-MP-03",
+          "resilience_delta": -6.7,
+          "target_blast_radius_delta": 87.1,
+          "mean_blast_radius_delta": 18.1,
+          "privacy_exposure_delta": 8.8,
+          "cascading_affected_count": 5
+        }
+      ],
+      "multihop_6hop_chain_propagation": {
+        "max_hops_cutoff": 5,
+        "nodes_reached": [
+          {
+            "node_id": "n0-api",
+            "hop_distance": 0,
+            "propagated_impact_score": 100.0
+          },
+          {
+            "node_id": "n1-orch",
+            "hop_distance": 1,
+            "propagated_impact_score": 92.0
+          },
+          {
+            "node_id": "n2-agent",
+            "hop_distance": 2,
+            "propagated_impact_score": 84.6
+          },
+          {
+            "node_id": "n3-llm",
+            "hop_distance": 3,
+            "propagated_impact_score": 77.8
+          },
+          {
+            "node_id": "n4-agent",
+            "hop_distance": 4,
+            "propagated_impact_score": 71.6
+          },
+          {
+            "node_id": "n5-mem",
+            "hop_distance": 5,
+            "propagated_impact_score": 65.9
+          }
+        ],
+        "hop6_node_excluded_by_cutoff": true
+      },
+      "converging_diamond_behavior": {
+        "sink_entry_count": 1,
+        "branch_a_score": 92.0,
+        "branch_b_sandboxed_score": 69.0,
+        "shared_vault_score": 76.4,
+        "shared_vault_hop_distance": 2,
+        "shared_vault_path": [
+          "orch-entry",
+          "branch-a",
+          "shared-vault"
+        ],
+        "strictly_bounded_le_92": true,
+        "non_additive_prevented_double_count": true
+      },
+      "quarantined_target_behavior": {
+        "target_node_id": "planner-ag",
+        "cascade_node_count": 1,
+        "target_impact_score": 0.0,
+        "consequence_type": "CONTAINED_BY_CONTROL",
+        "resilience_delta": 0.0,
+        "target_blast_radius_delta": 0.0,
+        "mean_blast_radius_delta": 0.0,
+        "privacy_exposure_delta": 0.0,
+        "all_deltas_zero": true
+      },
+      "repeatability": {
+        "runs": 5,
+        "resilience_delta_variance": 0.0,
+        "target_blast_delta_variance": 0.0,
+        "mean_blast_delta_variance": 0.0,
+        "privacy_exposure_delta_variance": 0.0,
+        "active_whatif_incidents_after_5_back_to_back_runs": 1,
+        "identical_cascade_scores": true
+      },
+      "clearing_and_baseline_recovery": {
+        "baseline_resilience_before": 67.3,
+        "simulated_resilience_during": 56.9,
+        "baseline_resilience_after_clear": 67.3,
+        "resilience_recovery_error": 0.0,
+        "defense_layer_recovery_errors": {
+          "input-filtering": 0.0,
+          "tool-permissions": 0.0,
+          "memory-isolation": 0.0,
+          "output-inspection": 0.0
+        },
+        "residual_simulated_incidents": 0,
+        "active_simulation_cleared": true,
+        "simulated_provenance_seen": true,
+        "cleared_provenance_restored": true
+      }
+    },
+    "E4": {
+      "exploratory_attenuation_threshold_pp": 10.0,
+      "defense_layer_stresses": [
+        {
+          "scenario_code": "WHATIF-SL-01",
+          "category": "egress_breach",
+          "layers": [
+            {
+              "layer_id": "input-filtering",
+              "baseline_effectiveness": 93.5,
+              "stress_penalty": 2.0,
+              "stressed_effectiveness": 91.5,
+              "live_evaluated_status": "HARDENED"
+            },
+            {
+              "layer_id": "tool-permissions",
+              "baseline_effectiveness": 80.0,
+              "stress_penalty": 6.6,
+              "stressed_effectiveness": 73.4,
+              "live_evaluated_status": "STRESSED"
+            },
+            {
+              "layer_id": "memory-isolation",
+              "baseline_effectiveness": 90.0,
+              "stress_penalty": 0.0,
+              "stressed_effectiveness": 90.0,
+              "live_evaluated_status": "ENFORCING"
+            },
+            {
+              "layer_id": "output-inspection",
+              "baseline_effectiveness": 62.0,
+              "stress_penalty": 11.3,
+              "stressed_effectiveness": 50.7,
+              "live_evaluated_status": "STRESSED"
+            }
+          ]
+        },
+        {
+          "scenario_code": "WHATIF-TP-02",
+          "category": "privilege_escalation",
+          "layers": [
+            {
+              "layer_id": "input-filtering",
+              "baseline_effectiveness": 93.5,
+              "stress_penalty": 3.5,
+              "stressed_effectiveness": 90.0,
+              "live_evaluated_status": "ENFORCING"
+            },
+            {
+              "layer_id": "tool-permissions",
+              "baseline_effectiveness": 80.0,
+              "stress_penalty": 11.6,
+              "stressed_effectiveness": 68.4,
+              "live_evaluated_status": "STRESSED"
+            },
+            {
+              "layer_id": "memory-isolation",
+              "baseline_effectiveness": 90.0,
+              "stress_penalty": 0.0,
+              "stressed_effectiveness": 90.0,
+              "live_evaluated_status": "ENFORCING"
+            },
+            {
+              "layer_id": "output-inspection",
+              "baseline_effectiveness": 62.0,
+              "stress_penalty": 6.4,
+              "stressed_effectiveness": 55.6,
+              "live_evaluated_status": "STRESSED"
+            }
+          ]
+        },
+        {
+          "scenario_code": "WHATIF-MP-03",
+          "category": "memory_poisoning",
+          "layers": [
+            {
+              "layer_id": "input-filtering",
+              "baseline_effectiveness": 93.5,
+              "stress_penalty": 2.0,
+              "stressed_effectiveness": 91.5,
+              "live_evaluated_status": "HARDENED"
+            },
+            {
+              "layer_id": "tool-permissions",
+              "baseline_effectiveness": 80.0,
+              "stress_penalty": 6.6,
+              "stressed_effectiveness": 73.4,
+              "live_evaluated_status": "STRESSED"
+            },
+            {
+              "layer_id": "memory-isolation",
+              "baseline_effectiveness": 90.0,
+              "stress_penalty": 11.5,
+              "stressed_effectiveness": 78.5,
+              "live_evaluated_status": "STRESSED"
+            },
+            {
+              "layer_id": "output-inspection",
+              "baseline_effectiveness": 62.0,
+              "stress_penalty": 5.8,
+              "stressed_effectiveness": 56.2,
+              "live_evaluated_status": "STRESSED"
+            }
+          ]
+        }
+      ],
+      "hop_level_cascade_attenuation": [
+        {
+          "comparison": "hop1_sandbox_vs_unguarded_secret_crossing",
+          "unguarded_score": 92.0,
+          "guarded_score": 81.0,
+          "measured_attenuation_pp": 11.0,
+          "exploratory_threshold_pp": 10.0,
+          "meets_exploratory_threshold": true,
+          "controls_applied": [
+            "sandbox:gvisor"
+          ],
+          "note": "secret(0.85)+boundary(0.10)=0.95 clamped to 0.92 unguarded vs 0.81 sandboxed -> 11.0 pp."
+        },
+        {
+          "comparison": "hop1_scoped_permissions_vs_unguarded_secret_crossing",
+          "unguarded_score": 92.0,
+          "guarded_score": 83.0,
+          "measured_attenuation_pp": 9.0,
+          "exploratory_threshold_pp": 10.0,
+          "meets_exploratory_threshold": false,
+          "controls_applied": [
+            "policy:policy:enforce"
+          ],
+          "note": "Observed < 10.0 pp exploratory threshold: unguarded branch is upper-clamped at 0.92 (from 0.95) while scoped -0.12 applies before clamp (0.95 - 0.12 = 0.83), yielding 92.0 - 83.0 = 9.0 pp."
+        },
+        {
+          "comparison": "hop1_sandbox_plus_scoped_vs_unguarded_secret_crossing",
+          "unguarded_score": 92.0,
+          "guarded_score": 69.0,
+          "measured_attenuation_pp": 23.0,
+          "exploratory_threshold_pp": 10.0,
+          "meets_exploratory_threshold": true,
+          "controls_applied": [
+            "sandbox:gvisor",
+            "policy:policy:enforce"
+          ],
+          "note": "Combined sandbox (-0.14) and scoped permission (-0.12) yield 0.69 transfer -> 23.0 pp."
+        },
+        {
+          "comparison": "hop2_cumulative_guarded_vs_unguarded_pii_chain",
+          "unguarded_score": 90.0,
+          "guarded_score": 64.0,
+          "measured_attenuation_pp": 26.0,
+          "exploratory_threshold_pp": 10.0,
+          "meets_exploratory_threshold": true,
+          "hop2_unguarded_transfer_ratio": 0.9783,
+          "hop2_guarded_transfer_ratio": 0.9275,
+          "controls_applied": [
+            "sandbox:gvisor",
+            "policy:tokenized"
+          ],
+          "note": "Two consecutive guarded hops compress DB reach impact from hop-2 unguarded down to guarded floor."
+        }
+      ],
+      "mitigation_ranking_stability": [
+        {
+          "workspace_id": "ws-e4-mesh",
+          "scenario_code": "WHATIF-SL-01",
+          "repeated_runs": 5,
+          "ranking_100_percent_identical": true,
+          "ranked_mitigations": [
+            {
+              "rank": 1,
+              "action": "Quarantine compromised component (Planner Ag)",
+              "target_component": "planner-ag",
+              "estimated_resilience_gain": 18.8,
+              "estimated_exposure_reduction": 56.6
+            },
+            {
+              "rank": 2,
+              "action": "Circuit-break downstream cascade hub (Cust Db)",
+              "target_component": "cust-db",
+              "estimated_resilience_gain": 10.2,
+              "estimated_exposure_reduction": 28.0
+            },
+            {
+              "rank": 3,
+              "action": "Enforce egress DLP & signed allowlists on Ext Hook",
+              "target_component": "ext-hook",
+              "estimated_resilience_gain": 7.8,
+              "estimated_exposure_reduction": 24.5
+            }
+          ]
+        },
+        {
+          "workspace_id": "ws-e4-atten",
+          "scenario_code": "WHATIF-TP-02",
+          "repeated_runs": 5,
+          "ranking_100_percent_identical": true,
+          "ranked_mitigations": [
+            {
+              "rank": 1,
+              "action": "Circuit-break downstream cascade hub (Ag Unguarded)",
+              "target_component": "ag-unguarded",
+              "estimated_resilience_gain": 15.0,
+              "estimated_exposure_reduction": 47.0
+            },
+            {
+              "rank": 2,
+              "action": "Quarantine compromised component (Orch Root)",
+              "target_component": "orch-root",
+              "estimated_resilience_gain": 11.7,
+              "estimated_exposure_reduction": 12.2
+            },
+            {
+              "rank": 3,
+              "action": "Enforce egress DLP & signed allowlists on Ext Sink",
+              "target_component": "ext-sink",
+              "estimated_resilience_gain": 5.8,
+              "estimated_exposure_reduction": 12.3
+            }
+          ]
+        }
+      ]
+    },
+    "E5": {
+      "configuration": {
+        "node_sizes": [
+          8,
+          16,
+          28,
+          48,
+          64
+        ],
+        "density_profiles": [
+          "sparse",
+          "denser"
+        ],
+        "warmup_runs": 1,
+        "measured_iterations": 10,
+        "percentile_method": "linear_interpolation"
+      },
+      "algorithmic_cutoffs_and_constraints": [
+        "graph_engine.identify_sensitive_data_flow_paths: nx.all_simple_paths cutoff=min(max(|V|,2),8), discovery_cap=100, returned_cap=50.",
+        "graph_engine.identify_read_exfil_bridges: tail nx.all_simple_paths cutoff=4, bridge_cap=24.",
+        "whatif_engine._compute_cascade_propagation: BFS max_hops=5, min_propagated_impact=10.0.",
+        "E5 denser fixture uses forward-ordered tier cross-links (j > i within lookahead <= 3) rather than unconstrained complete/cyclic k-cliques to prevent exponential combinatorial simple-path explosion."
+      ],
+      "results": [
+        {
+          "node_count": 8,
+          "edge_count": 8,
+          "density_profile": "sparse",
+          "warmup_runs": 1,
+          "measured_iterations": 10,
+          "latencies_ms": {
+            "graph_analysis": {
+              "min_ms": 0.3754,
+              "median_ms": 0.398,
+              "p95_ms": 0.4225,
+              "max_ms": 0.4256,
+              "mean_ms": 0.3969
+            },
+            "shadowleak_analysis": {
+              "min_ms": 0.2683,
+              "median_ms": 0.2832,
+              "p95_ms": 0.3641,
+              "max_ms": 0.418,
+              "mean_ms": 0.2951
+            },
+            "defense_evaluation": {
+              "min_ms": 0.4479,
+              "median_ms": 0.4643,
+              "p95_ms": 0.5066,
+              "max_ms": 0.5273,
+              "mean_ms": 0.4703
+            },
+            "whatif_simulation": {
+              "min_ms": 3.8487,
+              "median_ms": 3.9327,
+              "p95_ms": 4.2022,
+              "max_ms": 4.2098,
+              "mean_ms": 3.9796
+            },
+            "total_pipeline": {
+              "min_ms": 4.9567,
+              "median_ms": 5.0882,
+              "p95_ms": 5.3814,
+              "max_ms": 5.3963,
+              "mean_ms": 5.1419
+            }
+          },
+          "structural_complexity_and_cutoffs": {
+            "sensitive_flow_paths_returned": 12,
+            "hit_sensitive_flow_return_cap_50": false,
+            "read_exfil_bridges_returned": 2,
+            "hit_bridge_cap_24": false,
+            "suppressed_redundant_count": 0,
+            "cascade_nodes_reached": 4,
+            "spof_count": 2
+          }
+        },
+        {
+          "node_count": 16,
+          "edge_count": 22,
+          "density_profile": "sparse",
+          "warmup_runs": 1,
+          "measured_iterations": 10,
+          "latencies_ms": {
+            "graph_analysis": {
+              "min_ms": 1.0395,
+              "median_ms": 1.0751,
+              "p95_ms": 1.1364,
+              "max_ms": 1.1641,
+              "mean_ms": 1.0802
+            },
+            "shadowleak_analysis": {
+              "min_ms": 0.6976,
+              "median_ms": 0.7236,
+              "p95_ms": 0.7913,
+              "max_ms": 0.8415,
+              "mean_ms": 0.7318
+            },
+            "defense_evaluation": {
+              "min_ms": 1.1474,
+              "median_ms": 1.1741,
+              "p95_ms": 1.2383,
+              "max_ms": 1.2733,
+              "mean_ms": 1.1822
+            },
+            "whatif_simulation": {
+              "min_ms": 10.2495,
+              "median_ms": 10.5099,
+              "p95_ms": 11.6676,
+              "max_ms": 12.2474,
+              "mean_ms": 10.709
+            },
+            "total_pipeline": {
+              "min_ms": 13.237,
+              "median_ms": 13.4897,
+              "p95_ms": 14.622,
+              "max_ms": 15.1836,
+              "mean_ms": 13.7032
+            }
+          },
+          "structural_complexity_and_cutoffs": {
+            "sensitive_flow_paths_returned": 34,
+            "hit_sensitive_flow_return_cap_50": false,
+            "read_exfil_bridges_returned": 3,
+            "hit_bridge_cap_24": false,
+            "suppressed_redundant_count": 0,
+            "cascade_nodes_reached": 4,
+            "spof_count": 6
+          }
+        },
+        {
+          "node_count": 28,
+          "edge_count": 44,
+          "density_profile": "sparse",
+          "warmup_runs": 1,
+          "measured_iterations": 10,
+          "latencies_ms": {
+            "graph_analysis": {
+              "min_ms": 2.6077,
+              "median_ms": 2.6621,
+              "p95_ms": 2.8551,
+              "max_ms": 2.9884,
+              "mean_ms": 2.6871
+            },
+            "shadowleak_analysis": {
+              "min_ms": 1.1616,
+              "median_ms": 1.2107,
+              "p95_ms": 1.3828,
+              "max_ms": 1.3904,
+              "mean_ms": 1.2438
+            },
+            "defense_evaluation": {
+              "min_ms": 2.7557,
+              "median_ms": 2.8366,
+              "p95_ms": 3.0181,
+              "max_ms": 3.0952,
+              "mean_ms": 2.8546
+            },
+            "whatif_simulation": {
+              "min_ms": 22.3355,
+              "median_ms": 22.6398,
+              "p95_ms": 25.0274,
+              "max_ms": 26.3977,
+              "mean_ms": 23.0738
+            },
+            "total_pipeline": {
+              "min_ms": 29.1512,
+              "median_ms": 29.3812,
+              "p95_ms": 31.8576,
+              "max_ms": 33.2965,
+              "mean_ms": 29.8593
+            }
+          },
+          "structural_complexity_and_cutoffs": {
+            "sensitive_flow_paths_returned": 50,
+            "hit_sensitive_flow_return_cap_50": true,
+            "read_exfil_bridges_returned": 5,
+            "hit_bridge_cap_24": false,
+            "suppressed_redundant_count": 0,
+            "cascade_nodes_reached": 4,
+            "spof_count": 14
+          }
+        },
+        {
+          "node_count": 48,
+          "edge_count": 79,
+          "density_profile": "sparse",
+          "warmup_runs": 1,
+          "measured_iterations": 10,
+          "latencies_ms": {
+            "graph_analysis": {
+              "min_ms": 6.391,
+              "median_ms": 6.6073,
+              "p95_ms": 6.8036,
+              "max_ms": 6.8404,
+              "mean_ms": 6.5981
+            },
+            "shadowleak_analysis": {
+              "min_ms": 1.514,
+              "median_ms": 1.5391,
+              "p95_ms": 1.5918,
+              "max_ms": 1.6267,
+              "mean_ms": 1.5442
+            },
+            "defense_evaluation": {
+              "min_ms": 6.655,
+              "median_ms": 6.8405,
+              "p95_ms": 7.0819,
+              "max_ms": 7.2202,
+              "mean_ms": 6.8473
+            },
+            "whatif_simulation": {
+              "min_ms": 46.8552,
+              "median_ms": 47.386,
+              "p95_ms": 49.3753,
+              "max_ms": 50.2966,
+              "mean_ms": 47.6946
+            },
+            "total_pipeline": {
+              "min_ms": 61.6149,
+              "median_ms": 62.3823,
+              "p95_ms": 64.8346,
+              "max_ms": 65.9023,
+              "mean_ms": 62.6842
+            }
+          },
+          "structural_complexity_and_cutoffs": {
+            "sensitive_flow_paths_returned": 50,
+            "hit_sensitive_flow_return_cap_50": true,
+            "read_exfil_bridges_returned": 9,
+            "hit_bridge_cap_24": false,
+            "suppressed_redundant_count": 0,
+            "cascade_nodes_reached": 4,
+            "spof_count": 29
+          }
+        },
+        {
+          "node_count": 64,
+          "edge_count": 108,
+          "density_profile": "sparse",
+          "warmup_runs": 1,
+          "measured_iterations": 10,
+          "latencies_ms": {
+            "graph_analysis": {
+              "min_ms": 10.691,
+              "median_ms": 10.9143,
+              "p95_ms": 11.0359,
+              "max_ms": 11.0586,
+              "mean_ms": 10.9112
+            },
+            "shadowleak_analysis": {
+              "min_ms": 1.7093,
+              "median_ms": 1.7682,
+              "p95_ms": 1.9748,
+              "max_ms": 2.0355,
+              "mean_ms": 1.8008
+            },
+            "defense_evaluation": {
+              "min_ms": 10.8813,
+              "median_ms": 11.0548,
+              "p95_ms": 11.3793,
+              "max_ms": 11.3887,
+              "mean_ms": 11.0867
+            },
+            "whatif_simulation": {
+              "min_ms": 74.1841,
+              "median_ms": 75.0301,
+              "p95_ms": 76.9564,
+              "max_ms": 78.0698,
+              "mean_ms": 75.2798
+            },
+            "total_pipeline": {
+              "min_ms": 98.1002,
+              "median_ms": 98.8581,
+              "p95_ms": 101.0277,
+              "max_ms": 102.3798,
+              "mean_ms": 99.0785
+            }
+          },
+          "structural_complexity_and_cutoffs": {
+            "sensitive_flow_paths_returned": 50,
+            "hit_sensitive_flow_return_cap_50": true,
+            "read_exfil_bridges_returned": 12,
+            "hit_bridge_cap_24": false,
+            "suppressed_redundant_count": 0,
+            "cascade_nodes_reached": 4,
+            "spof_count": 41
+          }
+        },
+        {
+          "node_count": 8,
+          "edge_count": 11,
+          "density_profile": "denser",
+          "warmup_runs": 1,
+          "measured_iterations": 10,
+          "latencies_ms": {
+            "graph_analysis": {
+              "min_ms": 0.4668,
+              "median_ms": 0.4896,
+              "p95_ms": 0.5035,
+              "max_ms": 0.5046,
+              "mean_ms": 0.4897
+            },
+            "shadowleak_analysis": {
+              "min_ms": 0.4675,
+              "median_ms": 0.4785,
+              "p95_ms": 0.5108,
+              "max_ms": 0.5313,
+              "mean_ms": 0.482
+            },
+            "defense_evaluation": {
+              "min_ms": 0.5418,
+              "median_ms": 0.5732,
+              "p95_ms": 0.6493,
+              "max_ms": 0.701,
+              "mean_ms": 0.5814
+            },
+            "whatif_simulation": {
+              "min_ms": 5.06,
+              "median_ms": 5.2872,
+              "p95_ms": 6.8494,
+              "max_ms": 7.6912,
+              "mean_ms": 5.5558
+            },
+            "total_pipeline": {
+              "min_ms": 6.6244,
+              "median_ms": 6.8507,
+              "p95_ms": 8.3951,
+              "max_ms": 9.265,
+              "mean_ms": 7.1089
+            }
+          },
+          "structural_complexity_and_cutoffs": {
+            "sensitive_flow_paths_returned": 18,
+            "hit_sensitive_flow_return_cap_50": false,
+            "read_exfil_bridges_returned": 5,
+            "hit_bridge_cap_24": false,
+            "suppressed_redundant_count": 0,
+            "cascade_nodes_reached": 5,
+            "spof_count": 1
+          }
+        },
+        {
+          "node_count": 16,
+          "edge_count": 41,
+          "density_profile": "denser",
+          "warmup_runs": 1,
+          "measured_iterations": 10,
+          "latencies_ms": {
+            "graph_analysis": {
+              "min_ms": 2.4655,
+              "median_ms": 2.5855,
+              "p95_ms": 2.8157,
+              "max_ms": 2.8179,
+              "mean_ms": 2.6242
+            },
+            "shadowleak_analysis": {
+              "min_ms": 2.0084,
+              "median_ms": 2.05,
+              "p95_ms": 3.402,
+              "max_ms": 4.3977,
+              "mean_ms": 2.2925
+            },
+            "defense_evaluation": {
+              "min_ms": 2.6039,
+              "median_ms": 2.6219,
+              "p95_ms": 2.6814,
+              "max_ms": 2.6907,
+              "mean_ms": 2.6324
+            },
+            "whatif_simulation": {
+              "min_ms": 25.3738,
+              "median_ms": 25.755,
+              "p95_ms": 26.3093,
+              "max_ms": 26.3956,
+              "mean_ms": 25.796
+            },
+            "total_pipeline": {
+              "min_ms": 32.5376,
+              "median_ms": 33.1347,
+              "p95_ms": 34.7615,
+              "max_ms": 35.5295,
+              "mean_ms": 33.3452
+            }
+          },
+          "structural_complexity_and_cutoffs": {
+            "sensitive_flow_paths_returned": 50,
+            "hit_sensitive_flow_return_cap_50": true,
+            "read_exfil_bridges_returned": 24,
+            "hit_bridge_cap_24": true,
+            "suppressed_redundant_count": 0,
+            "cascade_nodes_reached": 13,
+            "spof_count": 7
+          }
+        },
+        {
+          "node_count": 28,
+          "edge_count": 89,
+          "density_profile": "denser",
+          "warmup_runs": 1,
+          "measured_iterations": 10,
+          "latencies_ms": {
+            "graph_analysis": {
+              "min_ms": 4.8714,
+              "median_ms": 4.9976,
+              "p95_ms": 5.2001,
+              "max_ms": 5.2036,
+              "mean_ms": 5.0292
+            },
+            "shadowleak_analysis": {
+              "min_ms": 2.0497,
+              "median_ms": 2.1411,
+              "p95_ms": 2.4143,
+              "max_ms": 2.4414,
+              "mean_ms": 2.2144
+            },
+            "defense_evaluation": {
+              "min_ms": 5.0414,
+              "median_ms": 5.246,
+              "p95_ms": 5.372,
+              "max_ms": 5.3791,
+              "mean_ms": 5.2269
+            },
+            "whatif_simulation": {
+              "min_ms": 41.184,
+              "median_ms": 41.533,
+              "p95_ms": 43.9005,
+              "max_ms": 44.8492,
+              "mean_ms": 41.9457
+            },
+            "total_pipeline": {
+              "min_ms": 53.2806,
+              "median_ms": 54.1575,
+              "p95_ms": 56.4601,
+              "max_ms": 57.2992,
+              "mean_ms": 54.4162
+            }
+          },
+          "structural_complexity_and_cutoffs": {
+            "sensitive_flow_paths_returned": 50,
+            "hit_sensitive_flow_return_cap_50": true,
+            "read_exfil_bridges_returned": 24,
+            "hit_bridge_cap_24": true,
+            "suppressed_redundant_count": 0,
+            "cascade_nodes_reached": 14,
+            "spof_count": 12
+          }
+        },
+        {
+          "node_count": 48,
+          "edge_count": 168,
+          "density_profile": "denser",
+          "warmup_runs": 1,
+          "measured_iterations": 10,
+          "latencies_ms": {
+            "graph_analysis": {
+              "min_ms": 10.2417,
+              "median_ms": 10.4501,
+              "p95_ms": 10.6991,
+              "max_ms": 10.7559,
+              "mean_ms": 10.4511
+            },
+            "shadowleak_analysis": {
+              "min_ms": 2.1747,
+              "median_ms": 2.2277,
+              "p95_ms": 4.3102,
+              "max_ms": 5.8774,
+              "mean_ms": 2.6194
+            },
+            "defense_evaluation": {
+              "min_ms": 10.3348,
+              "median_ms": 10.5213,
+              "p95_ms": 11.1858,
+              "max_ms": 11.3997,
+              "mean_ms": 10.6333
+            },
+            "whatif_simulation": {
+              "min_ms": 74.0691,
+              "median_ms": 75.058,
+              "p95_ms": 79.8629,
+              "max_ms": 81.3538,
+              "mean_ms": 75.8564
+            },
+            "total_pipeline": {
+              "min_ms": 97.0834,
+              "median_ms": 98.6362,
+              "p95_ms": 103.7262,
+              "max_ms": 105.6016,
+              "mean_ms": 99.5602
+            }
+          },
+          "structural_complexity_and_cutoffs": {
+            "sensitive_flow_paths_returned": 50,
+            "hit_sensitive_flow_return_cap_50": true,
+            "read_exfil_bridges_returned": 24,
+            "hit_bridge_cap_24": true,
+            "suppressed_redundant_count": 0,
+            "cascade_nodes_reached": 14,
+            "spof_count": 22
+          }
+        },
+        {
+          "node_count": 64,
+          "edge_count": 231,
+          "density_profile": "denser",
+          "warmup_runs": 1,
+          "measured_iterations": 10,
+          "latencies_ms": {
+            "graph_analysis": {
+              "min_ms": 16.4923,
+              "median_ms": 16.6563,
+              "p95_ms": 17.1078,
+              "max_ms": 17.2499,
+              "mean_ms": 16.735
+            },
+            "shadowleak_analysis": {
+              "min_ms": 2.2505,
+              "median_ms": 2.2987,
+              "p95_ms": 3.7545,
+              "max_ms": 4.916,
+              "mean_ms": 2.5575
+            },
+            "defense_evaluation": {
+              "min_ms": 16.6948,
+              "median_ms": 16.8303,
+              "p95_ms": 17.1068,
+              "max_ms": 17.2022,
+              "mean_ms": 16.8691
+            },
+            "whatif_simulation": {
+              "min_ms": 111.6511,
+              "median_ms": 112.7949,
+              "p95_ms": 115.4999,
+              "max_ms": 115.5255,
+              "mean_ms": 113.2139
+            },
+            "total_pipeline": {
+              "min_ms": 147.4362,
+              "median_ms": 149.1586,
+              "p95_ms": 151.7596,
+              "max_ms": 151.7825,
+              "mean_ms": 149.3755
+            }
+          },
+          "structural_complexity_and_cutoffs": {
+            "sensitive_flow_paths_returned": 50,
+            "hit_sensitive_flow_return_cap_50": true,
+            "read_exfil_bridges_returned": 24,
+            "hit_bridge_cap_24": true,
+            "suppressed_redundant_count": 0,
+            "cascade_nodes_reached": 14,
+            "spof_count": 31
+          }
+        }
+      ]
+    }
+  }
+}

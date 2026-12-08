@@ -1,10 +1,12 @@
 import { motion } from 'framer-motion'
-import type { ResilienceMetrics } from '../../types/commandCenter'
+import { AlertCircle } from 'lucide-react'
+import type { ApiResilienceResponse } from '../../types/architectureApi'
 import { CyberPanel } from '../common/CyberPanel'
 import { StatusPill } from '../common/StatusPill'
 
 interface ResilienceCoreProps {
-  metrics: ResilienceMetrics
+  resilience: ApiResilienceResponse | null
+  isLoading: boolean
   simulationRunning: boolean
 }
 
@@ -17,24 +19,61 @@ function polarArcLength(radius: number, percent: number) {
   }
 }
 
-export function ResilienceCore({ metrics, simulationRunning }: ResilienceCoreProps) {
-  const outer = polarArcLength(88, metrics.overallScore)
-  const middle = polarArcLength(72, metrics.containmentSuccess)
-  const inner = polarArcLength(56, metrics.recoverySuccess)
+export function ResilienceCore({
+  resilience,
+  isLoading,
+  simulationRunning,
+}: ResilienceCoreProps) {
+  if (!resilience) {
+    return (
+      <CyberPanel
+        title="Resilience Core"
+        subtitle="Multi-ring predictive survivability & containment index"
+        badge={isLoading ? 'LOADING' : 'NOT RUN'}
+        accent="cyan"
+      >
+        {isLoading ? (
+          <div className="flex flex-1 flex-col items-center justify-center gap-4 py-6">
+            <div className="h-[200px] w-[200px] rounded-full border-4 border-[#1E2B52]/70 bg-[#0A1022] animate-pulse" />
+            <div className="grid w-full grid-cols-3 gap-2">
+              <div className="h-14 rounded bg-[#111A36]/70 animate-pulse" />
+              <div className="h-14 rounded bg-[#111A36]/70 animate-pulse" />
+              <div className="h-14 rounded bg-[#111A36]/70 animate-pulse" />
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-1 flex-col items-center justify-center gap-2 py-8 text-center">
+            <AlertCircle className="h-6 w-6 text-[#FF4D6A]" />
+            <div className="text-xs font-medium text-[#EAF0FF]">
+              Resilience Engine Unavailable
+            </div>
+            <p className="text-[11px] text-[#AAB6D6]">
+              Connect to FastAPI to compute workspace survivability metrics.
+            </p>
+          </div>
+        )}
+      </CyberPanel>
+    )
+  }
+
+  const outer = polarArcLength(88, resilience.overall_score)
+  const middle = polarArcLength(72, resilience.containment_success)
+  const inner = polarArcLength(56, resilience.recovery_success)
 
   const postureTone =
-    metrics.postureLabel === 'RESILIENT'
+    resilience.posture_label === 'RESILIENT'
       ? 'cyan'
-      : metrics.postureLabel === 'ELEVATED GUARD'
+      : resilience.posture_label === 'ELEVATED GUARD'
         ? 'violet'
         : 'critical'
 
   return (
     <CyberPanel
       title="Resilience Core"
-      subtitle="Multi-ring predictive survivability & containment index"
-      accent={simulationRunning ? 'violet' : 'cyan'}
-      headerAction={<StatusPill label={metrics.postureLabel} tone={postureTone} pulse />}
+      subtitle={`SPOFs: ${resilience.active_spof_count} · Quarantined nodes: ${resilience.quarantined_node_count}`}
+      badge={resilience.provenance}
+      accent={simulationRunning || resilience.provenance === 'SIMULATED' ? 'violet' : 'cyan'}
+      headerAction={<StatusPill label={resilience.posture_label} tone={postureTone} pulse />}
     >
       <div className="flex flex-1 flex-col items-center justify-between gap-4 py-1">
         {/* Circular Multi-Ring Indicator */}
@@ -43,7 +82,7 @@ export function ResilienceCore({ metrics, simulationRunning }: ResilienceCorePro
             viewBox="0 0 220 220"
             className="h-full w-full -rotate-90 overflow-visible"
             role="img"
-            aria-label={`Overall resilience score ${metrics.overallScore}%`}
+            aria-label={`Overall resilience score ${resilience.overall_score}%`}
           >
             <defs>
               <linearGradient id="nexus-ring-cyan" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -67,7 +106,6 @@ export function ResilienceCore({ metrics, simulationRunning }: ResilienceCorePro
               </filter>
             </defs>
 
-            {/* Outer HUD tick track */}
             <circle
               cx="110"
               cy="110"
@@ -78,7 +116,6 @@ export function ResilienceCore({ metrics, simulationRunning }: ResilienceCorePro
               strokeDasharray="3 7"
             />
 
-            {/* Ring 1 Track + Progress: Overall Resilience */}
             <circle
               cx="110"
               cy="110"
@@ -102,7 +139,6 @@ export function ResilienceCore({ metrics, simulationRunning }: ResilienceCorePro
               filter="url(#nexus-glow-core)"
             />
 
-            {/* Ring 2 Track + Progress: Containment Success */}
             <circle
               cx="110"
               cy="110"
@@ -125,7 +161,6 @@ export function ResilienceCore({ metrics, simulationRunning }: ResilienceCorePro
               transition={{ duration: 0.9, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
             />
 
-            {/* Ring 3 Track + Progress: Recovery Success */}
             <circle
               cx="110"
               cy="110"
@@ -149,17 +184,16 @@ export function ResilienceCore({ metrics, simulationRunning }: ResilienceCorePro
             />
           </svg>
 
-          {/* Center Core Readout */}
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
             <span className="font-mono text-[9px] tracking-[0.16em] text-[#AAB6D6] uppercase">
               RESILIENCE
             </span>
             <span className="font-display text-4xl font-bold tracking-tight text-[#EAF0FF] drop-shadow-[0_0_16px_rgba(34,228,255,0.45)]">
-              {metrics.overallScore}
+              {resilience.overall_score}
               <span className="text-lg text-[#22E4FF]">%</span>
             </span>
             <span className="mt-0.5 font-mono text-[9px] tracking-[0.12em] text-[#22E4FF]">
-              -{metrics.blastRadiusReduction}% BLAST RADIUS
+              -{resilience.blast_radius_reduction}% BLAST RADIUS
             </span>
           </div>
         </div>
@@ -171,7 +205,7 @@ export function ResilienceCore({ metrics, simulationRunning }: ResilienceCorePro
               Overall
             </div>
             <div className="mt-0.5 font-display text-lg font-bold text-[#22E4FF]">
-              {metrics.overallScore}%
+              {resilience.overall_score}%
             </div>
           </div>
           <div className="rounded border border-[#2F6BFF]/35 bg-[#111A36]/70 px-2.5 py-2 text-center">
@@ -179,7 +213,7 @@ export function ResilienceCore({ metrics, simulationRunning }: ResilienceCorePro
               Containment
             </div>
             <div className="mt-0.5 font-display text-lg font-bold text-[#7BA4FF]">
-              {metrics.containmentSuccess}%
+              {resilience.containment_success}%
             </div>
           </div>
           <div className="rounded border border-[#8B5CF6]/35 bg-[#111A36]/70 px-2.5 py-2 text-center">
@@ -187,7 +221,7 @@ export function ResilienceCore({ metrics, simulationRunning }: ResilienceCorePro
               Recovery
             </div>
             <div className="mt-0.5 font-display text-lg font-bold text-[#C4B5FD]">
-              {metrics.recoverySuccess}%
+              {resilience.recovery_success}%
             </div>
           </div>
         </div>

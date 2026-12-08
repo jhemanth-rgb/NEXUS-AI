@@ -1,0 +1,268 @@
+# NEXUS-AI Observability Overlay Stack (Stage 10D.6)
+# Intended to compose alongside docker-compose.postgres.yml (or docker-compose.yml for prom+grafana):
+#   docker compose -f docker-compose.postgres.yml -f docker-compose.monitoring.yml \
+#     --env-file .env.postgres --env-file .env.monitoring up -d --build
+#
+# Security defaults:
+# - Alertmanager, Prometheus, Loki, Alloy, postgres-exporter, and redis-exporter have internal network exposure ONLY (`expose:`).
+# - Grafana is bound strictly to loopback (127.0.0.1:3000) with anonymous login disabled.
+
+services:
+  postgres-exporter:
+    image: quay.io/prometheuscommunity/postgres-exporter:v0.16.0
+    restart: unless-stopped
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+    cpus: "0.25"
+    environment:
+      DATA_SOURCE_URI: postgres:5432/${POSTGRES_DB:-nexus_ai}?sslmode=disable
+      DATA_SOURCE_USER: ${POSTGRES_USER:-nexus}
+      DATA_SOURCE_PASS: ${POSTGRES_PASSWORD:-}
+    expose:
+      - "9187"
+    networks:
+      - nexus_internal
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  redis-exporter:
+    image: oliver006/redis_exporter:v1.66.0
+    restart: unless-stopped
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 64m
+    cpus: "0.2"
+    environment:
+      REDIS_ADDR: redis://redis:6379
+    expose:
+      - "9121"
+    networks:
+      - nexus_internal
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  alertmanager:
+    image: prom/alertmanager:v0.35.1
+    restart: unless-stopped
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+    cpus: "0.25"
+    entrypoint:
+      - /bin/sh
+      - /etc/alertmanager/docker-entrypoint.sh
+    environment:
+      ALERTMANAGER_CRITICAL_WEBHOOK_URL_FILE: ${ALERTMANAGER_CRITICAL_WEBHOOK_URL_FILE:-}
+      ALERTMANAGER_WARNING_WEBHOOK_URL_FILE: ${ALERTMANAGER_WARNING_WEBHOOK_URL_FILE:-}
+      ALERTMANAGER_WEBHOOK_URL_FILE: ${ALERTMANAGER_WEBHOOK_URL_FILE:-}
+      ALERTMANAGER_WEBHOOK_BEARER_TOKEN_FILE: ${ALERTMANAGER_WEBHOOK_BEARER_TOKEN_FILE:-}
+      ALERTMANAGER_CRITICAL_WEBHOOK_URL: ${ALERTMANAGER_CRITICAL_WEBHOOK_URL:-}
+      ALERTMANAGER_WARNING_WEBHOOK_URL: ${ALERTMANAGER_WARNING_WEBHOOK_URL:-}
+      ALERTMANAGER_WEBHOOK_URL: ${ALERTMANAGER_WEBHOOK_URL:-}
+      ALERTMANAGER_SMTP_SMARTHOST: ${ALERTMANAGER_SMTP_SMARTHOST:-}
+      ALERTMANAGER_SMTP_FROM: ${ALERTMANAGER_SMTP_FROM:-}
+      ALERTMANAGER_SMTP_TO: ${ALERTMANAGER_SMTP_TO:-}
+      ALERTMANAGER_CRITICAL_EMAIL_TO: ${ALERTMANAGER_CRITICAL_EMAIL_TO:-}
+      ALERTMANAGER_WARNING_EMAIL_TO: ${ALERTMANAGER_WARNING_EMAIL_TO:-}
+      ALERTMANAGER_SMTP_USERNAME: ${ALERTMANAGER_SMTP_USERNAME:-}
+      ALERTMANAGER_SMTP_PASSWORD_FILE: ${ALERTMANAGER_SMTP_PASSWORD_FILE:-}
+      ALERTMANAGER_SMTP_REQUIRE_TLS: ${ALERTMANAGER_SMTP_REQUIRE_TLS:-true}
+      ALERTMANAGER_EMAIL_WARNINGS: ${ALERTMANAGER_EMAIL_WARNINGS:-true}
+      ALERTMANAGER_GROUP_WAIT: ${ALERTMANAGER_GROUP_WAIT:-15s}
+      ALERTMANAGER_GROUP_INTERVAL: ${ALERTMANAGER_GROUP_INTERVAL:-2m}
+      ALERTMANAGER_REPEAT_INTERVAL: ${ALERTMANAGER_REPEAT_INTERVAL:-4h}
+      ALERTMANAGER_CRITICAL_GROUP_WAIT: ${ALERTMANAGER_CRITICAL_GROUP_WAIT:-10s}
+      ALERTMANAGER_CRITICAL_GROUP_INTERVAL: ${ALERTMANAGER_CRITICAL_GROUP_INTERVAL:-1m}
+      ALERTMANAGER_CRITICAL_REPEAT_INTERVAL: ${ALERTMANAGER_CRITICAL_REPEAT_INTERVAL:-1h}
+      ALERTMANAGER_WARNING_GROUP_WAIT: ${ALERTMANAGER_WARNING_GROUP_WAIT:-30s}
+      ALERTMANAGER_WARNING_GROUP_INTERVAL: ${ALERTMANAGER_WARNING_GROUP_INTERVAL:-5m}
+      ALERTMANAGER_WARNING_REPEAT_INTERVAL: ${ALERTMANAGER_WARNING_REPEAT_INTERVAL:-6h}
+    volumes:
+      - ./monitoring/alertmanager:/etc/alertmanager:ro
+      - nexus_alertmanager_data:/alertmanager
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    expose:
+      - "9093"
+    networks:
+      - nexus_internal
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9093/-/healthy >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    cpus: "0.5"
+    depends_on:
+      alertmanager:
+        condition: service_healthy
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=${PROMETHEUS_RETENTION_TIME:-15d}
+      - --storage.tsdb.retention.size=${PROMETHEUS_RETENTION_SIZE:-2GB}
+      - --web.enable-lifecycle
+    volumes:
+      - ./monitoring/prometheus:/etc/prometheus:ro
+      - nexus_prom_data:/prometheus
+    expose:
+      - "9090"
+    networks:
+      - nexus_internal
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9090/-/healthy >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  loki:
+    image: grafana/loki:3.7.11
+    restart: unless-stopped
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    cpus: "0.75"
+    command:
+      - -config.file=/etc/loki/loki-config.yml
+      - -config.expand-env=true
+    environment:
+      LOKI_RETENTION_PERIOD: ${LOKI_RETENTION_PERIOD:-168h}
+    volumes:
+      - ./monitoring/loki/loki-config.yml:/etc/loki/loki-config.yml:ro
+      - nexus_loki_data:/loki
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    expose:
+      - "3100"
+    networks:
+      - nexus_internal
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  alloy:
+    image: grafana/alloy:v1.22.0
+    restart: unless-stopped
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 192m
+    cpus: "0.5"
+    command:
+      - run
+      - /etc/alloy/config.alloy
+      - --storage.path=/data/alloy
+      - --server.http.listen-addr=0.0.0.0:12345
+      - --disable-reporting
+    volumes:
+      - ./monitoring/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - nexus_alloy_data:/data/alloy
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    expose:
+      - "12345"
+    networks:
+      - nexus_internal
+    healthcheck:
+      test: ["CMD", "/usr/bin/bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/12345 && printf 'GET /-/healthy HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '200' <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 384m
+    cpus: "0.5"
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    environment:
+      GF_SECURITY_ADMIN_USER: ${NEXUS_GRAFANA_ADMIN_USER:-nexus_admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${NEXUS_GRAFANA_ADMIN_PASSWORD:?Set NEXUS_GRAFANA_ADMIN_PASSWORD in .env.monitoring}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_SECURITY_DISABLE_GRAVATAR: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - nexus_grafana_data:/var/lib/grafana
+    ports:
+      - "${NEXUS_BIND_HOST:-127.0.0.1}:${NEXUS_GRAFANA_PORT:-3000}:3000"
+    networks:
+      - nexus_internal
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+volumes:
+  nexus_alertmanager_data:
+  nexus_prom_data:
+  nexus_loki_data:
+  nexus_alloy_data:
+  nexus_grafana_data:

@@ -10,8 +10,6 @@ import type {
   RiskCell,
   SimulationScenario,
   TimeRangeOption,
-  TopologyEdgeSpec,
-  TopologyNodeData,
   WorkspaceOption,
 } from '../types/commandCenter'
 
@@ -20,7 +18,7 @@ export const NAV_ITEMS: NavItem[] = [
     id: 'overview',
     label: 'Overview',
     path: '/',
-    badge: 'LIVE DEMO',
+    badge: 'LIVE',
     description: 'Unified command center for predictive agent security and resilience telemetry.',
   },
   {
@@ -40,6 +38,7 @@ export const NAV_ITEMS: NavItem[] = [
     id: 'shadowleak',
     label: 'ShadowLeak',
     path: '/shadowleak',
+    badge: 'LIVE',
     description: 'Passive and active exfiltration detection across prompts, vectors, and external tools.',
   },
   {
@@ -64,6 +63,7 @@ export const NAV_ITEMS: NavItem[] = [
     id: 'reports',
     label: 'Reports',
     path: '/reports',
+    badge: 'LIVE',
     description: 'Executive security summaries, audit trails, and resilience posture exports.',
   },
   {
@@ -316,278 +316,6 @@ export const BASE_DEFENSE_LAYERS: DefenseLayer[] = [
     blockedCount: 361,
     status: 'STRESSED',
     policyNote: 'Redacts SSN, API secrets, and covert markdown image exfiltration payloads.',
-  },
-]
-
-export interface TopologyNodeLayout {
-  data: TopologyNodeData
-  position: { x: number; y: number }
-  parentId: string
-}
-
-export const TOPOLOGY_TRUST_ZONES: Array<{
-  id: string
-  data: { label: string; zoneCode: string; accent: 'cyan' | 'blue' | 'violet' }
-  position: { x: number; y: number }
-  style: { width: number; height: number }
-}> = [
-  {
-    id: 'zone-control-plane',
-    data: {
-      label: 'CONTROL PLANE BOUNDARY',
-      zoneCode: 'TZ-01 · ZERO TRUST INGRESS',
-      accent: 'cyan',
-    },
-    position: { x: 16, y: 16 },
-    style: { width: 260, height: 420 },
-  },
-  {
-    id: 'zone-agent-mesh',
-    data: {
-      label: 'AUTONOMOUS AGENT MESH',
-      zoneCode: 'TZ-02 · RUNTIME SANDBOX',
-      accent: 'blue',
-    },
-    position: { x: 330, y: 16 },
-    style: { width: 300, height: 420 },
-  },
-  {
-    id: 'zone-data-egress',
-    data: {
-      label: 'SENSITIVE DATA & EGRESS ZONE',
-      zoneCode: 'TZ-03 · RESTRICTED STORES',
-      accent: 'violet',
-    },
-    position: { x: 684, y: 16 },
-    style: { width: 266, height: 420 },
-  },
-]
-
-export const BASE_TOPOLOGY_NODES: TopologyNodeLayout[] = [
-  {
-    parentId: 'zone-control-plane',
-    position: { x: 31, y: 64 },
-    data: {
-      id: 'api-gateway',
-      label: 'API Gateway',
-      codeName: 'GW-INGRESS-01',
-      kind: 'gateway',
-      trustBoundary: 'control-plane',
-      trustBoundaryLabel: 'Control Plane Boundary (TZ-01)',
-      status: 'NOMINAL',
-      riskScore: 18,
-      latencyMs: 14,
-      permissions: ['tls:terminate', 'jwt:verify', 'rate:limit', 'dlp:ingress'],
-      telemetrySummary: 'Terminates external client requests and enforces schema & prompt-guard filters.',
-      detectedVectors: ['Credential stuffing probe (blocked)', 'Oversized context payload'],
-    },
-  },
-  {
-    parentId: 'zone-control-plane',
-    position: { x: 31, y: 184 },
-    data: {
-      id: 'orchestrator',
-      label: 'Orchestrator',
-      codeName: 'ORC-CORE-00',
-      kind: 'orchestrator',
-      trustBoundary: 'control-plane',
-      trustBoundaryLabel: 'Control Plane Boundary (TZ-01)',
-      status: 'ELEVATED',
-      riskScore: 42,
-      latencyMs: 28,
-      permissions: ['agent:delegate', 'policy:check', 'trace:emit', 'kill:switch'],
-      telemetrySummary: 'Central planner routing intents between Research Agent, Support Agent, and core LLM.',
-      detectedVectors: ['Multi-hop delegation override attempt'],
-    },
-  },
-  {
-    parentId: 'zone-control-plane',
-    position: { x: 31, y: 304 },
-    data: {
-      id: 'llm-core',
-      label: 'LLM',
-      codeName: 'MDL-FOUNDATION',
-      kind: 'llm',
-      trustBoundary: 'control-plane',
-      trustBoundaryLabel: 'Control Plane Boundary (TZ-01)',
-      status: 'NOMINAL',
-      riskScore: 29,
-      latencyMs: 192,
-      permissions: ['inference:stream', 'tool:json-schema', 'guardrail:eval'],
-      telemetrySummary: 'Primary reasoning engine behind policy-wrapped system prompts and structured tool schemas.',
-      detectedVectors: ['System prompt extraction attempt (mitigated)'],
-    },
-  },
-  {
-    parentId: 'zone-agent-mesh',
-    position: { x: 51, y: 96 },
-    data: {
-      id: 'research-agent',
-      label: 'Research Agent',
-      codeName: 'AGT-RSH-04',
-      kind: 'agent',
-      trustBoundary: 'agent-mesh',
-      trustBoundaryLabel: 'Autonomous Agent Mesh (TZ-02)',
-      status: 'SUSPICIOUS',
-      riskScore: 76,
-      latencyMs: 84,
-      permissions: ['vector:read', 'web:fetch-sandbox', 'summary:write'],
-      telemetrySummary: 'Ingests external docs & vector embeddings; flagged for indirect prompt injection risk.',
-      detectedVectors: [
-        'Indirect injection inside retrieved markdown chunk',
-        'Anomalous outbound tool parameter pattern',
-      ],
-    },
-  },
-  {
-    parentId: 'zone-agent-mesh',
-    position: { x: 51, y: 268 },
-    data: {
-      id: 'support-agent',
-      label: 'Support Agent',
-      codeName: 'AGT-SUP-09',
-      kind: 'agent',
-      trustBoundary: 'agent-mesh',
-      trustBoundaryLabel: 'Autonomous Agent Mesh (TZ-02)',
-      status: 'NOMINAL',
-      riskScore: 34,
-      latencyMs: 62,
-      permissions: ['crm:read-masked', 'ticket:reply', 'kb:search'],
-      telemetrySummary: 'Handles customer ticket resolution with field-level PII redaction enforcement.',
-      detectedVectors: ['PII echo attempt stripped by DL-04'],
-    },
-  },
-  {
-    parentId: 'zone-data-egress',
-    position: { x: 34, y: 64 },
-    data: {
-      id: 'vector-db',
-      label: 'Vector Database',
-      codeName: 'VDB-PINE-02',
-      kind: 'vector',
-      trustBoundary: 'data-egress',
-      trustBoundaryLabel: 'Sensitive Data & Egress Zone (TZ-03)',
-      status: 'ELEVATED',
-      riskScore: 54,
-      latencyMs: 21,
-      permissions: ['ns:tenant-isolated', 'embed:query', 'ttl:enforce'],
-      telemetrySummary: 'Semantic knowledge store holding indexed enterprise runbooks and support transcripts.',
-      detectedVectors: ['Unverified external corpus chunk quarantined'],
-    },
-  },
-  {
-    parentId: 'zone-data-egress',
-    position: { x: 34, y: 184 },
-    data: {
-      id: 'customer-db',
-      label: 'Customer Database',
-      codeName: 'SQL-CUST-01',
-      kind: 'database',
-      trustBoundary: 'data-egress',
-      trustBoundaryLabel: 'Sensitive Data & Egress Zone (TZ-03)',
-      status: 'NOMINAL',
-      riskScore: 31,
-      latencyMs: 18,
-      permissions: ['sql:read-only', 'pii:masked-view', 'audit:strict'],
-      telemetrySummary: 'Relational customer store protected by read-only tokenized views and row policies.',
-      detectedVectors: ['Broad wildcard SELECT rejected'],
-    },
-  },
-  {
-    parentId: 'zone-data-egress',
-    position: { x: 34, y: 304 },
-    data: {
-      id: 'external-tools',
-      label: 'External Tools',
-      codeName: 'EXT-WEBHOOK-07',
-      kind: 'tools',
-      trustBoundary: 'data-egress',
-      trustBoundaryLabel: 'Sensitive Data & Egress Zone (TZ-03)',
-      status: 'SUSPICIOUS',
-      riskScore: 81,
-      latencyMs: 145,
-      permissions: ['http:allowlist-only', 'slack:notify', 'jira:create'],
-      telemetrySummary: 'Outbound integration proxy; high-sensitivity ShadowLeak monitoring target.',
-      detectedVectors: [
-        'Covert base64 payload egress probe blocked',
-        'Unrecognized webhook domain denied',
-      ],
-    },
-  },
-]
-
-export const BASE_TOPOLOGY_EDGES: TopologyEdgeSpec[] = [
-  {
-    id: 'e-gw-orch',
-    source: 'api-gateway',
-    target: 'orchestrator',
-    channelLabel: 'Validated Ingress',
-    pathType: 'normal',
-    throughputRpm: 420,
-    encrypted: true,
-  },
-  {
-    id: 'e-orch-llm',
-    source: 'orchestrator',
-    target: 'llm-core',
-    channelLabel: 'Signed Plan Prompt',
-    pathType: 'normal',
-    throughputRpm: 680,
-    encrypted: true,
-  },
-  {
-    id: 'e-orch-research',
-    source: 'orchestrator',
-    target: 'research-agent',
-    channelLabel: 'Task Dispatch',
-    pathType: 'normal',
-    throughputRpm: 195,
-    encrypted: true,
-  },
-  {
-    id: 'e-orch-support',
-    source: 'orchestrator',
-    target: 'support-agent',
-    channelLabel: 'Ticket Context',
-    pathType: 'normal',
-    throughputRpm: 310,
-    encrypted: true,
-  },
-  {
-    id: 'e-research-vector',
-    source: 'research-agent',
-    target: 'vector-db',
-    channelLabel: 'RAG Query (Untrusted Chunk)',
-    pathType: 'suspicious',
-    throughputRpm: 148,
-    encrypted: true,
-  },
-  {
-    id: 'e-research-ext',
-    source: 'research-agent',
-    target: 'external-tools',
-    channelLabel: 'Anomalous Egress Attempt',
-    pathType: 'suspicious',
-    throughputRpm: 24,
-    encrypted: true,
-  },
-  {
-    id: 'e-support-cust',
-    source: 'support-agent',
-    target: 'customer-db',
-    channelLabel: 'Masked Read Query',
-    pathType: 'normal',
-    throughputRpm: 265,
-    encrypted: true,
-  },
-  {
-    id: 'e-support-ext',
-    source: 'support-agent',
-    target: 'external-tools',
-    channelLabel: 'Allowlisted Ticket Sync',
-    pathType: 'normal',
-    throughputRpm: 88,
-    encrypted: true,
   },
 ]
 

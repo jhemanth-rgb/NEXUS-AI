@@ -1,0 +1,112 @@
+# NEXUS-AI Single-Instance SQLite Production Compose Stack (Stage 10D.3)
+# Usage:
+#   cp .env.compose.example .env.compose
+#   # Edit .env.compose to set a >=32-char NEXUS_AUTH_SECRET and explicit NEXUS_CORS_ORIGINS
+#   docker compose --env-file .env.compose up -d --build
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    cpus: "1.0"
+    environment:
+      NEXUS_ENV: ${NEXUS_ENV:-production}
+      NEXUS_AUTH_SECRET: ${NEXUS_AUTH_SECRET:?Set NEXUS_AUTH_SECRET (>= 32 chars) in .env.compose}
+      NEXUS_AUTH_KEY_ID: ${NEXUS_AUTH_KEY_ID:-key-2026-12}
+      NEXUS_AUTH_PREVIOUS_SECRETS: ${NEXUS_AUTH_PREVIOUS_SECRETS:-}
+      NEXUS_ACCESS_TOKEN_TTL_MINUTES: ${NEXUS_ACCESS_TOKEN_TTL_MINUTES:-30}
+      NEXUS_CORS_ORIGINS: ${NEXUS_CORS_ORIGINS:?Set NEXUS_CORS_ORIGINS explicitly (e.g. http://localhost:8080)}
+      NEXUS_ENABLE_API_DOCS: ${NEXUS_ENABLE_API_DOCS:-false}
+      NEXUS_BOOTSTRAP_ADMIN_EMAIL: ${NEXUS_BOOTSTRAP_ADMIN_EMAIL:-}
+      NEXUS_BOOTSTRAP_ADMIN_PASSWORD: ${NEXUS_BOOTSTRAP_ADMIN_PASSWORD:-}
+      NEXUS_BOOTSTRAP_ADMIN_NAME: ${NEXUS_BOOTSTRAP_ADMIN_NAME:-Platform Administrator}
+      NEXUS_DB_PATH: /data/db/nexus.db
+      NEXUS_RATE_LIMIT_ENABLED: ${NEXUS_RATE_LIMIT_ENABLED:-true}
+      NEXUS_RATE_LIMIT_BACKEND: ${NEXUS_RATE_LIMIT_BACKEND:-sqlite}
+      NEXUS_RATE_LIMIT_FAIL_CLOSED: ${NEXUS_RATE_LIMIT_FAIL_CLOSED:-true}
+      NEXUS_TRUSTED_PROXIES: ${NEXUS_TRUSTED_PROXIES:-127.0.0.1/32,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}
+      NEXUS_LOG_LEVEL: ${NEXUS_LOG_LEVEL:-INFO}
+      NEXUS_LOG_FORMAT: ${NEXUS_LOG_FORMAT:-json}
+      NEXUS_REQUEST_ID_HEADER: ${NEXUS_REQUEST_ID_HEADER:-X-Request-ID}
+      NEXUS_SERVICE_NAME: ${NEXUS_SERVICE_NAME:-nexus-ai-backend}
+      NEXUS_METRICS_ENABLED: ${NEXUS_METRICS_ENABLED:-true}
+    volumes:
+      - nexus_db_data:/data/db
+      - nexus_backups:/data/backups
+    expose:
+      - "8000"
+    networks:
+      - nexus_internal
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request, sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/ready', timeout=3).status == 200 else 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    stop_grace_period: 35s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        VITE_API_BASE_URL: /
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    cpus: "0.5"
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      NEXUS_TLS_ENABLED: ${NEXUS_TLS_ENABLED:-true}
+      NEXUS_HTTPS_PORT: ${NEXUS_HTTPS_PORT:-8443}
+      NEXUS_TLS_CERT_FILE: ${NEXUS_TLS_CERT_FILE:-/etc/nginx/certs/tls.crt}
+      NEXUS_TLS_KEY_FILE: ${NEXUS_TLS_KEY_FILE:-/etc/nginx/certs/tls.key}
+    volumes:
+      - ${NEXUS_TLS_CERT_DIR:-./certs}:/etc/nginx/certs:ro
+    ports:
+      - "${NEXUS_BIND_HOST:-127.0.0.1}:${NEXUS_HTTP_PORT:-8080}:8080"
+      - "${NEXUS_BIND_HOST:-127.0.0.1}:${NEXUS_HTTPS_PORT:-8443}:8443"
+    networks:
+      - nexus_internal
+    healthcheck:
+      test: ["CMD-SHELL", "if [ \"${NEXUS_TLS_ENABLED:-true}\" = \"true\" ]; then curl -fsSk https://127.0.0.1:8443/nginx-health >/dev/null; else curl -fsS http://127.0.0.1:8080/nginx-health >/dev/null; fi"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+volumes:
+  nexus_db_data:
+  nexus_backups:
+
+networks:
+  nexus_internal:
+    driver: bridge

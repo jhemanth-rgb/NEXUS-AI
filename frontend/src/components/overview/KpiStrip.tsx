@@ -8,6 +8,7 @@ import {
   ShieldCheck,
   Timer,
 } from 'lucide-react'
+import type { DataProvenance } from '../../types/architectureApi'
 import type { KpiMetric } from '../../types/commandCenter'
 
 interface KpiStripProps {
@@ -59,6 +60,14 @@ const ACCENT_STYLES: Record<
   },
 }
 
+const PROVENANCE_STYLES: Record<DataProvenance, string> = {
+  OBSERVED: 'border-[#22E4FF]/55 bg-[#22E4FF]/14 text-[#22E4FF]',
+  COMPUTED: 'border-[#10B981]/50 bg-[#10B981]/15 text-[#34D399]',
+  SIMULATED: 'border-[#C026D3]/50 bg-[#C026D3]/15 text-[#F0ABFC]',
+  'DEMO DATA': 'border-[#1E2B52] bg-[#111A36] text-[#AAB6D6]',
+  'NOT RUN': 'border-[#F59E0B]/45 bg-[#F59E0B]/12 text-[#FBBF24]',
+}
+
 export function KpiStrip({ metrics }: KpiStripProps) {
   return (
     <section
@@ -68,6 +77,7 @@ export function KpiStrip({ metrics }: KpiStripProps) {
       {metrics.map((metric, idx) => {
         const Icon = KPI_ICONS[metric.id] ?? Activity
         const style = ACCENT_STYLES[metric.accent]
+        const provenance: DataProvenance = metric.provenance ?? 'DEMO DATA'
         const deltaColor =
           metric.deltaTone === 'positive'
             ? 'text-[#22E4FF]'
@@ -106,8 +116,15 @@ export function KpiStrip({ metrics }: KpiStripProps) {
                 </span>
               </div>
 
-              <div className="mt-2 border-t border-[#1E2B52]/65 pt-1.5 font-mono text-[9px] tracking-[0.06em] text-[#AAB6D6]/75">
-                {metric.sublabel}
+              <div className="mt-2 flex items-center justify-between gap-1.5 border-t border-[#1E2B52]/65 pt-1.5">
+                <span className="truncate font-mono text-[9px] tracking-[0.05em] text-[#AAB6D6]/75">
+                  {metric.sublabel}
+                </span>
+                <span
+                  className={`shrink-0 rounded border px-1 py-0.5 font-mono text-[8px] font-semibold tracking-[0.06em] ${PROVENANCE_STYLES[provenance]}`}
+                >
+                  {provenance}
+                </span>
               </div>
             </div>
           </motion.div>

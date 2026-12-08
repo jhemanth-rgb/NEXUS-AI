@@ -1,0 +1,161 @@
+# Starter Prometheus Alerting Rules for NEXUS-AI (Stage 10D.6)
+# All numeric thresholds and `for` windows are configurable starter defaults — tune them per traffic profile.
+groups:
+  - name: nexus_ai_availability
+    rules:
+      - alert: NexusBackendDown
+        expr: up{job="nexus-backend"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          component: backend
+        annotations:
+          summary: "NEXUS-AI backend scrape target is unreachable"
+          description: "Prometheus cannot scrape backend:8000/metrics for more than 1 minute."
+
+      - alert: NexusBackendNotReady
+        expr: nexus_backend_ready == 0
+        for: 1m
+        labels:
+          severity: critical
+          component: backend
+        annotations:
+          summary: "NEXUS-AI backend failed dependency readiness checks"
+          description: "nexus_backend_ready has reported 0 for over 1 minute (DB schema or Redis connectivity failure)."
+
+      - alert: NexusPostgresDown
+        expr: pg_up == 0
+        for: 1m
+        labels:
+          severity: critical
+          component: postgres
+        annotations:
+          summary: "PostgreSQL database exporter reports database unreachable"
+          description: "pg_up == 0 for more than 1 minute."
+
+      - alert: NexusRedisDown
+        expr: (nexus_redis_configured == 1 and nexus_redis_available == 0) or (redis_up == 0)
+        for: 1m
+        labels:
+          severity: critical
+          component: redis
+        annotations:
+          summary: "Redis distributed rate-limit cache is unreachable"
+          description: "Redis availability check failed while distributed Redis rate limiting is configured."
+
+  - name: nexus_ai_performance_and_errors
+    rules:
+      - alert: NexusHigh5xxErrorRate
+        expr: |
+          (
+            sum(rate(nexus_http_errors_total{status=~"5.."}[5m]))
+            /
+            clamp_min(sum(rate(nexus_http_requests_total{route!="/metrics"}[5m])), 0.001)
+          ) > 0.05
+          and sum(rate(nexus_http_requests_total{route!="/metrics"}[5m])) > 0.1
+        for: 2m
+        labels:
+          severity: critical
+          component: api
+        annotations:
+          summary: "High HTTP 5xx error ratio on NEXUS-AI backend (>5%)"
+          description: "More than 5% of API requests returned 5xx responses over the last 5 minutes."
+
+      - alert: NexusHighRequestLatencyP95
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le) (rate(nexus_http_request_duration_seconds_bucket{route!="/metrics"}[5m]))
+          ) > 1.5
+        for: 5m
+        labels:
+          severity: warning
+          component: api
+        annotations:
+          summary: "High p95 API latency (>1.5s)"
+          description: "API 95th-percentile latency exceeded 1.5 seconds for 5 minutes."
+
+      - alert: NexusRateLimitSpike
+        expr: sum(rate(nexus_rate_limit_decisions_total{outcome="rejected"}[5m])) > 1.0
+        for: 2m
+        labels:
+          severity: warning
+          component: security
+        annotations:
+          summary: "Elevated rate-limit rejections on NEXUS-AI endpoints"
+          description: "Sustained rate of >1 HTTP 429 rejections/sec over 2 minutes."
+
+      - alert: NexusRateLimitBackendFailures
+        expr: increase(nexus_rate_limit_decisions_total{outcome="backend_unavailable"}[5m]) > 0
+        for: 30s
+        labels:
+          severity: critical
+          component: security
+        annotations:
+          summary: "Fail-closed rate limiter blocking requests due to Redis unavailability"
+          description: "Rate limiter returned 503 because the Redis rate-limit backend was unavailable."
+
+      - alert: NexusPostgresPoolWaiters
+        expr: nexus_db_pool_connections{state="waiting"} > 0
+        for: 2m
+        labels:
+          severity: warning
+          component: postgres
+        annotations:
+          summary: "Requests queuing for PostgreSQL pool connections"
+          description: "psycopg_pool has requests waiting for free database connections for more than 2 minutes."
+
+      - alert: NexusDatabaseErrors
+        expr: increase(nexus_db_errors_total{error_kind!="duplicate"}[5m]) > 5
+        for: 1m
+        labels:
+          severity: warning
+          component: database
+        annotations:
+          summary: "Elevated non-duplicate database execution or pool errors"
+          description: "More than 5 integrity/operational/pool database errors recorded in 5 minutes."
+
+      - alert: NexusBackgroundTaskFailures
+        expr: increase(nexus_background_task_failures_total[15m]) > 0
+        for: 0m
+        labels:
+          severity: critical
+          component: backend
+        annotations:
+          summary: "Backend startup, cleanup, or background task failure recorded"
+          description: "nexus_background_task_failures_total incremented during the past 15 minutes."
+
+  - name: nexus_ai_backups
+    rules:
+      - alert: NexusBackupFailed
+        expr: nexus_backup_last_run_status == 0
+        for: 0m
+        labels:
+          severity: critical
+          component: backup
+        annotations:
+          summary: "Encrypted NEXUS-AI PostgreSQL backup job failed"
+          description: "Latest scheduled or manual encrypted backup run reported failure (nexus_backup_last_run_status == 0)."
+
+      - alert: NexusBackupOffsiteReplicationFailed
+        expr: nexus_backup_offsite_replication_status == 0
+        for: 0m
+        labels:
+          severity: warning
+          component: backup
+        annotations:
+          summary: "NEXUS-AI encrypted backup off-site replication failed"
+          description: "Local encrypted snapshot succeeded, but off-site replication failed (nexus_backup_offsite_replication_status == 0)."
+
+      - alert: NexusBackupStale
+        expr: |
+          (nexus_backup_last_success_timestamp_seconds > 0 and (time() - nexus_backup_last_success_timestamp_seconds) > 93600)
+          or
+          (nexus_backup_last_attempt_timestamp_seconds > 0 and nexus_backup_last_success_timestamp_seconds == 0)
+        for: 5m
+        labels:
+          severity: warning
+          component: backup
+        annotations:
+          summary: "NEXUS-AI encrypted backups have exceeded the 26-hour RPO freshness threshold"
+          description: "No verified encrypted backup succeeded within the past 26 hours."

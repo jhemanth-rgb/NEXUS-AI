@@ -1,0 +1,406 @@
+name: NEXUS-AI CI & Security Pipeline
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions: read-all
+
+concurrency:
+  group: nexus-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  PYTHON_VERSION: "3.14"
+  NODE_VERSION: "22"
+
+jobs:
+  config-validation:
+    name: Config, Compose & Prometheus Validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Validate YAML files
+        run: |
+          python -m pip install --no-cache-dir PyYAML==6.0.4
+          python - << 'PY'
+          import pathlib, yaml
+          targets = (
+              list(pathlib.Path(".github/workflows").glob("*.yml"))
+              + list(pathlib.Path("monitoring").rglob("*.yml"))
+              + list(pathlib.Path(".").glob("docker-compose*.yml"))
+              + [pathlib.Path(".trivyignore.yaml")]
+          )
+          for path in targets:
+              yaml.safe_load(path.read_text(encoding="utf-8"))
+              print(f"YAML OK: {path}")
+          PY
+
+      - name: Validate Prometheus, Alertmanager, Loki & Alloy configs
+        run: |
+          docker run --rm --entrypoint promtool \
+            -v "${GITHUB_WORKSPACE}/monitoring/prometheus:/etc/prometheus:ro" \
+            prom/prometheus:v2.55.1 check rules /etc/prometheus/alerts.yml
+          docker run --rm --entrypoint promtool \
+            -v "${GITHUB_WORKSPACE}/monitoring/prometheus:/etc/prometheus:ro" \
+            prom/prometheus:v2.55.1 check config /etc/prometheus/prometheus.yml
+          docker run --rm --entrypoint amtool \
+            -v "${GITHUB_WORKSPACE}/monitoring/alertmanager:/etc/alertmanager:ro" \
+            prom/alertmanager:v0.35.1 check-config /etc/alertmanager/alertmanager.yml
+          docker run --rm -e LOKI_RETENTION_PERIOD=168h \
+            -v "${GITHUB_WORKSPACE}/monitoring/loki:/etc/loki:ro" \
+            grafana/loki:3.7.11 -config.expand-env=true -verify-config -config.file=/etc/loki/loki-config.yml
+          docker run --rm --entrypoint /usr/bin/alloy \
+            -v "${GITHUB_WORKSPACE}/monitoring/alloy:/etc/alloy:ro" \
+            grafana/alloy:v1.22.0 validate /etc/alloy/config.alloy
+
+      - name: Validate Docker Compose manifests
+        run: |
+          NEXUS_AUTH_SECRET="$(python -c 'import secrets; print(secrets.token_hex(24))')"
+          POSTGRES_PASSWORD="$(python -c 'import secrets; print(secrets.token_hex(16))')"
+          NEXUS_GRAFANA_ADMIN_PASSWORD="$(python -c 'import secrets; print(secrets.token_hex(16))')"
+          export NEXUS_AUTH_SECRET POSTGRES_PASSWORD NEXUS_GRAFANA_ADMIN_PASSWORD
+          export NEXUS_CORS_ORIGINS="https://localhost:8443"
+          docker compose -f docker-compose.yml -f docker-compose.monitoring.yml config -q
+          docker compose -f docker-compose.postgres.yml -f docker-compose.monitoring.yml config -q
+          docker compose -f docker-compose.postgres.yml -f docker-compose.monitoring.yml -f docker-compose.backup.yml config -q
+
+  backend-sqlite-and-benchmarks:
+    name: Backend SQLite, Migrations & Benchmarks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+
+      - name: Install backend & CI dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install --no-cache-dir -r backend/requirements-ci.txt
+
+      - name: Run SQLite, migration, concurrency & observability test suites
+        run: |
+          pytest backend/tests \
+            -k "not test_stage10d4_postgres_redis" \
+            -v --tb=short
+
+      - name: Verify E1-E4 benchmark parity and locked checksums
+        run: |
+          python scripts/verify_ci_benchmarks.py
+
+  backend-postgres-redis:
+    name: Backend PostgreSQL 16 & Redis 7 Integration
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: nexus_test
+          POSTGRES_USER: nexus
+          # Ephemeral service-container password used exclusively in isolated CI runner.
+          POSTGRES_PASSWORD: ci_ephemeral_pg_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U nexus -d nexus_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+
+      - name: Install backend & CI dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install --no-cache-dir -r backend/requirements-ci.txt
+
+      - name: Run full test suite with live PostgreSQL 16 & Redis 7
+        env:
+          NEXUS_TEST_PG_URL: postgresql://nexus:ci_ephemeral_pg_password@127.0.0.1:5432/nexus_test
+          NEXUS_TEST_REDIS_URL: redis://127.0.0.1:6379/0
+        run: |
+          pytest backend/tests -v --tb=short
+
+  frontend-checks:
+    name: Frontend Typecheck, Lint & Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm --prefix frontend ci
+
+      - name: Run TypeScript type check
+        run: npm --prefix frontend exec tsc -- --noEmit
+
+      - name: Run ESLint
+        run: npm --prefix frontend run lint
+
+      - name: Build production frontend bundle
+        run: npm --prefix frontend run build
+
+  security-scans:
+    name: Dependency, SAST & Secret Scans
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository (full history on trusted branch builds)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: ${{ github.event_name == 'push' && 0 || 1 }}
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Run pip-audit on backend dependencies
+        run: |
+          pip install --no-cache-dir -r backend/requirements-ci.txt
+          pip-audit -r backend/requirements.txt --strict --progress-spinner off
+
+      - name: Run npm audit on frontend dependencies (HIGH/CRITICAL gate)
+        run: |
+          npm --prefix frontend audit --audit-level=high
+
+      - name: Run Bandit SAST & Ruff critical static checks
+        run: |
+          bandit -r backend/app -lll -q
+          bandit -r backend/app -ll -ii --skip B608 -q
+          ruff check backend/app benchmark/ scripts/ --select E9,F63,F7,F82
+
+      - name: Run Gitleaks secret detection
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            docker run --rm -v "${GITHUB_WORKSPACE}:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.1 \
+              git /repo --config /repo/.gitleaks.toml --no-banner --redact --exit-code 1
+          else
+            docker run --rm -v "${GITHUB_WORKSPACE}:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.1 \
+              dir /repo --config /repo/.gitleaks.toml --no-banner --redact --exit-code 1
+          fi
+
+  docker-build-scan-sbom:
+    name: Docker Build, Trivy Scan & SBOM Generation
+    needs:
+      - config-validation
+      - backend-sqlite-and-benchmarks
+      - backend-postgres-redis
+      - frontend-checks
+      - security-scans
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Generate OCI metadata & versioned tags (Backend)
+        id: meta_backend
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: nexus-ai-backend
+          tags: |
+            type=sha,prefix=sha-
+            type=ref,event=pr
+
+      - name: Generate OCI metadata & versioned tags (Frontend)
+        id: meta_frontend
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: nexus-ai-frontend
+          tags: |
+            type=sha,prefix=sha-
+            type=ref,event=pr
+
+      - name: Build production backend image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: backend/Dockerfile
+          load: true
+          push: false
+          tags: ${{ steps.meta_backend.outputs.tags }}
+          labels: ${{ steps.meta_backend.outputs.labels }}
+
+      - name: Build production frontend image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: frontend/Dockerfile
+          load: true
+          push: false
+          build-args: |
+            VITE_API_BASE_URL=/
+          tags: ${{ steps.meta_frontend.outputs.tags }}
+          labels: ${{ steps.meta_frontend.outputs.labels }}
+
+      - name: Build production backup image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: backup/Dockerfile
+          load: true
+          push: false
+          tags: nexus-ai-backup:sha-${{ github.sha }}
+
+      - name: Verify Docker image layer hygiene (no embedded secrets or dev DB)
+        run: |
+          BACKEND_IMG=$(head -n1 <<< "${{ steps.meta_backend.outputs.tags }}")
+          FRONTEND_IMG=$(head -n1 <<< "${{ steps.meta_frontend.outputs.tags }}")
+          docker history --no-trunc "$BACKEND_IMG" | grep -iE 'NEXUS_AUTH_SECRET|POSTGRES_PASSWORD|\.env' && exit 1 || true
+          docker history --no-trunc "$FRONTEND_IMG" | grep -iE 'NEXUS_AUTH_SECRET|POSTGRES_PASSWORD|\.env' && exit 1 || true
+          docker run --rm --entrypoint sh "$BACKEND_IMG" -c 'test ! -e /app/backend/data/nexus.db && test ! -e /app/backend/.env'
+
+      - name: Scan backend image with Trivy (CRITICAL & fixable HIGH gate)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: nexus-ai-backend:sha-${{ github.sha }}
+          scanners: vuln,secret
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          trivyignores: .trivyignore.yaml
+          exit-code: "1"
+          hide-progress: true
+
+      - name: Scan backend image for all unfiltered CRITICAL CVEs
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: nexus-ai-backend:sha-${{ github.sha }}
+          scanners: vuln,secret
+          severity: CRITICAL
+          trivyignores: .trivyignore.yaml
+          exit-code: "1"
+          hide-progress: true
+
+      - name: Scan frontend image with Trivy (CRITICAL & fixable HIGH gate)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: nexus-ai-frontend:sha-${{ github.sha }}
+          scanners: vuln,secret
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          trivyignores: .trivyignore.yaml
+          exit-code: "1"
+          hide-progress: true
+
+      - name: Scan frontend image for all unfiltered CRITICAL CVEs
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: nexus-ai-frontend:sha-${{ github.sha }}
+          scanners: vuln,secret
+          severity: CRITICAL
+          trivyignores: .trivyignore.yaml
+          exit-code: "1"
+          hide-progress: true
+
+      - name: Scan backup image with Trivy (CRITICAL & fixable HIGH gate)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: nexus-ai-backup:sha-${{ github.sha }}
+          scanners: vuln,secret
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          trivyignores: .trivyignore.yaml
+          exit-code: "1"
+          hide-progress: true
+
+      - name: Generate Backend CycloneDX SBOM
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          image: nexus-ai-backend:sha-${{ github.sha }}
+          format: cyclonedx-json
+          output-file: sboms/backend-sbom.cdx.json
+          upload-artifact: false
+
+      - name: Generate Backend SPDX SBOM
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          image: nexus-ai-backend:sha-${{ github.sha }}
+          format: spdx-json
+          output-file: sboms/backend-sbom.spdx.json
+          upload-artifact: false
+
+      - name: Generate Frontend CycloneDX SBOM
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          image: nexus-ai-frontend:sha-${{ github.sha }}
+          format: cyclonedx-json
+          output-file: sboms/frontend-sbom.cdx.json
+          upload-artifact: false
+
+      - name: Generate Frontend SPDX SBOM
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          image: nexus-ai-frontend:sha-${{ github.sha }}
+          format: spdx-json
+          output-file: sboms/frontend-sbom.spdx.json
+          upload-artifact: false
+
+      - name: Compute SBOM checksums & upload artifacts
+        run: |
+          (cd sboms && sha256sum *.json > SHA256SUMS.txt)
+
+      - name: Upload CycloneDX & SPDX SBOMs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nexus-ci-sboms-${{ github.sha }}
+          path: sboms/
+          retention-days: 30

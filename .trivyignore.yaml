@@ -1,0 +1,10 @@
+# Narrow Trivy exception list for verified false-positive scanner inventory entries only.
+# Real CRITICAL and HIGH vulnerabilities with fixes are NEVER globally suppressed.
+vulnerabilities:
+  - id: CVE-2025-47273
+    purls:
+      - pkg:pypi/setuptools@70.3.0
+    statement: >-
+      Verified false-positive synthetic Python 3.14.10 inventory entry in Trivy 0.77.
+      backend/Dockerfile explicitly upgrades setuptools>=78.1.1 (84.2.1 installed) and
+      no setuptools@70.3.0 files exist anywhere inside the built runtime image.

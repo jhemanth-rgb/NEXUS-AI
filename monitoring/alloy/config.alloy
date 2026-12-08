@@ -1,0 +1,242 @@
+// NEXUS-AI Grafana Alloy Configuration (Stage 10E.2)
+// Collects container logs from NEXUS-AI core, proxy, database, cache, and monitoring services,
+// scrubs residual secret patterns, attaches bounded low-cardinality labels, preserves structured
+// JSON and correlation IDs (`request_id` as structured metadata), and pushes to internal Loki.
+
+logging {
+  level  = "info"
+  format = "logfmt"
+}
+
+discovery.docker "nexus_containers" {
+  host = "unix:///var/run/docker.sock"
+  refresh_interval = "5s"
+}
+
+discovery.relabel "nexus_targets" {
+  targets = discovery.docker.nexus_containers.targets
+
+  // Restrict log ingestion strictly to NEXUS-AI application and observability containers.
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    regex         = "(backend|frontend|postgres|redis|prometheus|alertmanager|grafana|backup)"
+    action        = "keep"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "compose_service"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    regex         = "backend"
+    target_label  = "service"
+    replacement   = "nexus-ai-backend"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    regex         = "frontend"
+    target_label  = "service"
+    replacement   = "nexus-ai-proxy"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    regex         = "backup"
+    target_label  = "service"
+    replacement   = "nexus-ai-backup"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    regex         = "(postgres|redis|prometheus|alertmanager|grafana)"
+    target_label  = "service"
+    replacement   = "$1"
+  }
+
+  rule {
+    source_labels = ["compose_service"]
+    regex         = "backend"
+    target_label  = "component"
+    replacement   = "api"
+  }
+
+  rule {
+    source_labels = ["compose_service"]
+    regex         = "frontend"
+    target_label  = "component"
+    replacement   = "proxy"
+  }
+
+  rule {
+    source_labels = ["compose_service"]
+    regex         = "postgres"
+    target_label  = "component"
+    replacement   = "database"
+  }
+
+  rule {
+    source_labels = ["compose_service"]
+    regex         = "redis"
+    target_label  = "component"
+    replacement   = "cache"
+  }
+
+  rule {
+    source_labels = ["compose_service"]
+    regex         = "(prometheus|grafana)"
+    target_label  = "component"
+    replacement   = "monitoring"
+  }
+
+  rule {
+    source_labels = ["compose_service"]
+    regex         = "alertmanager"
+    target_label  = "component"
+    replacement   = "alerting"
+  }
+
+  rule {
+    source_labels = ["compose_service"]
+    regex         = "backup"
+    target_label  = "component"
+    replacement   = "backup"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+    target_label  = "compose_project"
+  }
+}
+
+loki.process "nexus_pipeline" {
+  forward_to = [loki.write.loki_internal.receiver]
+
+  // Defense-in-depth scrubbing across all container logs before label extraction or storage.
+  stage.replace {
+    expression = "((?:postgresql|postgres|redis|rediss|http|https)://[^:\\s/@\"']*?:)([^@\\s\"']+)(@)"
+    replace    = "${1}***${3}"
+  }
+
+  stage.replace {
+    expression = "(https://(?:hooks\\.slack\\.com/services|discord(?:app)?\\.com/api/webhooks)/)[A-Za-z0-9._/-]+"
+    replace    = "${1}[REDACTED]"
+  }
+
+  stage.replace {
+    expression = "(?i)(Bearer\\s+)[A-Za-z0-9._~+/=-]{8,}"
+    replace    = "${1}[REDACTED]"
+  }
+
+  stage.replace {
+    expression = "(eyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,})"
+    replace    = "[REDACTED_JWT]"
+  }
+
+  stage.replace {
+    expression = "(AGE-SECRET-KEY-1[0-9A-Z]+)"
+    replace    = "[REDACTED_AGE_KEY]"
+  }
+
+  stage.replace {
+    expression = "(?i)(\\b(?:password|passwd|secret|client_secret|smtp_password|token|access_token|refresh_token|jwt|api_key|authorization|credentials|private_key)\\b\\s*[:=]\\s*)([^\\s,;\"'\\}\\]]+)"
+    replace    = "${1}[REDACTED]"
+  }
+
+  // Parse structured JSON fields from backend, Nginx proxy, and backup ops logs without turning
+  // high-cardinality request/backup IDs into Loki stream labels.
+  stage.match {
+    selector = "{service=~\"nexus-ai-backend|nexus-ai-proxy|nexus-ai-backup\"}"
+
+    stage.json {
+      expressions = {
+        raw_level   = "level",
+        log_channel = "log_channel",
+        request_id  = "request_id",
+      }
+    }
+
+    stage.template {
+      source   = "level"
+      template = "{{ ToLower .raw_level }}"
+    }
+
+    stage.regex {
+      source     = "level"
+      expression = "^(?P<level>debug|info|warn|warning|error|critical)$"
+    }
+
+    stage.regex {
+      source     = "log_channel"
+      expression = "^(?P<log_channel>http_access|security_audit|application|backup_ops)$"
+    }
+
+    stage.structured_metadata {
+      values = {
+        request_id = "request_id",
+      }
+    }
+
+    stage.labels {
+      values = {
+        level       = "",
+        log_channel = "",
+      }
+    }
+  }
+
+  // Parse bounded severity levels for Prometheus and Alertmanager logfmt streams.
+  stage.match {
+    selector = "{service=~\"prometheus|alertmanager\"}"
+
+    stage.regex {
+      expression = "(?i)\\blevel=(?P<level>debug|info|warn|warning|error)\\b"
+    }
+
+    stage.template {
+      source   = "level"
+      template = "{{ ToLower .level }}"
+    }
+
+    stage.labels {
+      values = {
+        level = "",
+      }
+    }
+  }
+
+  // Extract bounded severity levels from Nginx plain-text error_log lines.
+  stage.match {
+    selector = "{service=\"nexus-ai-proxy\"}"
+
+    stage.regex {
+      expression = "\\[(?P<level>warn|error|crit|alert|emerg)\\]"
+    }
+
+    stage.labels {
+      values = {
+        level = "",
+      }
+    }
+  }
+}
+
+loki.source.docker "nexus_logs" {
+  host             = "unix:///var/run/docker.sock"
+  targets          = discovery.relabel.nexus_targets.output
+  forward_to       = [loki.process.nexus_pipeline.receiver]
+  refresh_interval = "5s"
+}
+
+loki.write "loki_internal" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+
+    retry_on_http_429 = true
+    min_backoff_period = "500ms"
+    max_backoff_period = "1m"
+  }
+  external_labels = {}
+}

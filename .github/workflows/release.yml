@@ -1,0 +1,359 @@
+name: NEXUS-AI Release & Protected Production Deployment
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+      - "v[0-9]+.[0-9]+.[0-9]+-*"
+  workflow_dispatch:
+    inputs:
+      release_version:
+        description: "Release tag / version identifier (e.g. v1.0.0)"
+        required: true
+        type: string
+      deploy_to_production:
+        description: "Trigger protected production environment deployment after image build & scans"
+        required: true
+        default: false
+        type: boolean
+
+permissions: read-all
+
+concurrency:
+  group: nexus-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  PYTHON_VERSION: "3.14"
+  NODE_VERSION: "22"
+
+jobs:
+  verify-release:
+    name: Pre-Release Full CI, Integration & Security Verification
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: nexus_release_test
+          POSTGRES_USER: nexus
+          # Ephemeral release verification DB password (never production credentials).
+          POSTGRES_PASSWORD: ci_ephemeral_release_pg_pw
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U nexus -d nexus_release_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=10
+
+    outputs:
+      version: ${{ steps.resolve_version.outputs.version }}
+      repo_lower: ${{ steps.resolve_version.outputs.repo_lower }}
+
+    steps:
+      - name: Resolve and validate release version tag
+        id: resolve_version
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            if [ "${{ github.ref }}" != "refs/heads/main" ] && [[ "${{ github.ref }}" != refs/tags/v* ]]; then
+              echo "Manual release dispatch is restricted to main or v* tag refs (got ${{ github.ref }})."
+              exit 1
+            fi
+            RAW_TAG="${{ inputs.release_version }}"
+          else
+            RAW_TAG="${GITHUB_REF_NAME}"
+          fi
+          if ! echo "$RAW_TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$'; then
+            echo "Invalid semantic release version tag: $RAW_TAG"
+            exit 1
+          fi
+          echo "version=$RAW_TAG" >> "$GITHUB_OUTPUT"
+          echo "repo_lower=$(echo "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout full history for secret audit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Run full backend test suite (SQLite + PG 16 + Redis 7) & benchmarks
+        env:
+          NEXUS_TEST_PG_URL: postgresql://nexus:ci_ephemeral_release_pg_pw@127.0.0.1:5432/nexus_release_test
+          NEXUS_TEST_REDIS_URL: redis://127.0.0.1:6379/0
+        run: |
+          pip install --no-cache-dir -r backend/requirements-ci.txt
+          pytest backend/tests -v --tb=short
+          python scripts/verify_ci_benchmarks.py
+
+      - name: Run frontend checks & production build
+        run: |
+          npm --prefix frontend ci
+          npm --prefix frontend exec tsc -- --noEmit
+          npm --prefix frontend run lint
+          npm --prefix frontend run build
+
+      - name: Run dependency audits, SAST & Gitleaks secret audit
+        run: |
+          pip-audit -r backend/requirements.txt --strict --progress-spinner off
+          npm --prefix frontend audit --audit-level=high
+          bandit -r backend/app -lll -q
+          bandit -r backend/app -ll -ii --skip B608 -q
+          ruff check backend/app benchmark/ scripts/ --select E9,F63,F7,F82
+          docker run --rm -v "${GITHUB_WORKSPACE}:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.1 \
+            git /repo --config /repo/.gitleaks.toml --no-banner --redact --exit-code 1
+
+  build-scan-push-images:
+    name: Build, Trivy Gate, SBOM & Push Registry Images
+    needs: verify-release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      backend_digest: ${{ steps.push_backend.outputs.digest }}
+      frontend_digest: ${{ steps.push_frontend.outputs.digest }}
+      backend_image: ${{ env.REGISTRY }}/${{ needs.verify-release.outputs.repo_lower }}/nexus-ai-backend:${{ needs.verify-release.outputs.version }}
+      frontend_image: ${{ env.REGISTRY }}/${{ needs.verify-release.outputs.repo_lower }}/nexus-ai-frontend:${{ needs.verify-release.outputs.version }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build local backend release image for pre-push scan
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: backend/Dockerfile
+          load: true
+          push: false
+          tags: release-candidate-backend:${{ github.sha }}
+
+      - name: Build local frontend release image for pre-push scan
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: frontend/Dockerfile
+          load: true
+          push: false
+          build-args: |
+            VITE_API_BASE_URL=/
+          tags: release-candidate-frontend:${{ github.sha }}
+
+      - name: Trivy gate backend candidate before registry push
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: release-candidate-backend:${{ github.sha }}
+          scanners: vuln,secret
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          trivyignores: .trivyignore.yaml
+          exit-code: "1"
+          hide-progress: true
+
+      - name: Trivy gate frontend candidate before registry push
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: release-candidate-frontend:${{ github.sha }}
+          scanners: vuln,secret
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          trivyignores: .trivyignore.yaml
+          exit-code: "1"
+          hide-progress: true
+
+      - name: Generate Release CycloneDX & SPDX SBOMs
+        run: mkdir -p release-artifacts
+
+      - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          image: release-candidate-backend:${{ github.sha }}
+          format: cyclonedx-json
+          output-file: release-artifacts/backend-${{ needs.verify-release.outputs.version }}.cdx.json
+          upload-artifact: false
+
+      - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          image: release-candidate-backend:${{ github.sha }}
+          format: spdx-json
+          output-file: release-artifacts/backend-${{ needs.verify-release.outputs.version }}.spdx.json
+          upload-artifact: false
+
+      - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          image: release-candidate-frontend:${{ github.sha }}
+          format: cyclonedx-json
+          output-file: release-artifacts/frontend-${{ needs.verify-release.outputs.version }}.cdx.json
+          upload-artifact: false
+
+      - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          image: release-candidate-frontend:${{ github.sha }}
+          format: spdx-json
+          output-file: release-artifacts/frontend-${{ needs.verify-release.outputs.version }}.spdx.json
+          upload-artifact: false
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push versioned Backend image to GHCR
+        id: push_backend
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: backend/Dockerfile
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ needs.verify-release.outputs.repo_lower }}/nexus-ai-backend:${{ needs.verify-release.outputs.version }}
+            ${{ env.REGISTRY }}/${{ needs.verify-release.outputs.repo_lower }}/nexus-ai-backend:sha-${{ github.sha }}
+
+      - name: Push versioned Frontend image to GHCR
+        id: push_frontend
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: frontend/Dockerfile
+          push: true
+          build-args: |
+            VITE_API_BASE_URL=/
+          tags: |
+            ${{ env.REGISTRY }}/${{ needs.verify-release.outputs.repo_lower }}/nexus-ai-frontend:${{ needs.verify-release.outputs.version }}
+            ${{ env.REGISTRY }}/${{ needs.verify-release.outputs.repo_lower }}/nexus-ai-frontend:sha-${{ github.sha }}
+
+      - name: Write release manifest & SHA-256 checksums
+        run: |
+          cat > release-artifacts/release-image-digests.txt << EOF
+          version=${{ needs.verify-release.outputs.version }}
+          commit=${{ github.sha }}
+          backend=${{ env.REGISTRY }}/${{ needs.verify-release.outputs.repo_lower }}/nexus-ai-backend:${{ needs.verify-release.outputs.version }}@${{ steps.push_backend.outputs.digest }}
+          frontend=${{ env.REGISTRY }}/${{ needs.verify-release.outputs.repo_lower }}/nexus-ai-frontend:${{ needs.verify-release.outputs.version }}@${{ steps.push_frontend.outputs.digest }}
+          EOF
+          (cd release-artifacts && sha256sum *.json *.txt > SHA256SUMS.txt)
+
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nexus-release-${{ needs.verify-release.outputs.version }}
+          path: release-artifacts/
+          retention-days: 90
+
+  publish-github-release:
+    name: Publish GitHub Release & SBOM Assets
+    needs: [verify-release, build-scan-push-images]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download release artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: nexus-release-${{ needs.verify-release.outputs.version }}
+          path: release-artifacts/
+
+      - name: Create GitHub Release with SBOM & digest assets
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+        with:
+          tag_name: ${{ needs.verify-release.outputs.version }}
+          generate_release_notes: true
+          files: |
+            release-artifacts/*
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+  deploy-production:
+    name: Deploy to Production (Protected Approval Gate)
+    needs: [verify-release, build-scan-push-images]
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.deploy_to_production == true)
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+    steps:
+      - name: Validate deployment configuration secrets (never printed)
+        env:
+          DEPLOY_HOST: ${{ secrets.PROD_DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.PROD_DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.PROD_DEPLOY_SSH_KEY }}
+          DEPLOY_PATH: ${{ secrets.PROD_DEPLOY_PATH }}
+        run: |
+          for var_name in DEPLOY_HOST DEPLOY_USER DEPLOY_SSH_KEY DEPLOY_PATH; do
+            eval "val=\${$var_name:-}"
+            if [ -z "$val" ]; then
+              echo "Missing required environment secret for production deployment: $var_name"
+              echo "Configure GitHub Environment 'production' secrets and required reviewers per docs/CI_CD_AND_RELEASE.md."
+              exit 1
+            fi
+          done
+
+      - name: Execute remote backup, image pull, rolling deploy & readiness verification
+        env:
+          DEPLOY_HOST: ${{ secrets.PROD_DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.PROD_DEPLOY_USER }}
+          DEPLOY_PORT: ${{ secrets.PROD_DEPLOY_PORT }}
+          DEPLOY_SSH_KEY: ${{ secrets.PROD_DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.PROD_DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_PATH: ${{ secrets.PROD_DEPLOY_PATH }}
+          GHCR_READ_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BACKEND_IMAGE: ${{ needs.build-scan-push-images.outputs.backend_image }}@${{ needs.build-scan-push-images.outputs.backend_digest }}
+          FRONTEND_IMAGE: ${{ needs.build-scan-push-images.outputs.frontend_image }}@${{ needs.build-scan-push-images.outputs.frontend_digest }}
+          RELEASE_VERSION: ${{ needs.verify-release.outputs.version }}
+        run: |
+          set -euo pipefail
+          install -d -m 700 ~/.ssh
+          KEY_FILE=$(mktemp ~/.ssh/nexus_deploy_key.XXXXXX)
+          trap 'rm -f "$KEY_FILE"' EXIT
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$KEY_FILE"
+          chmod 600 "$KEY_FILE"
+          if [ -z "${DEPLOY_KNOWN_HOSTS:-}" ]; then
+            echo "PROD_DEPLOY_KNOWN_HOSTS must be configured to prevent SSH MITM."
+            exit 1
+          fi
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+          SSH_PORT="${DEPLOY_PORT:-22}"
+          echo "$GHCR_READ_TOKEN" | ssh -i "$KEY_FILE" -p "$SSH_PORT" \
+            -o StrictHostKeyChecking=yes "${DEPLOY_USER}@${DEPLOY_HOST}" \
+            "docker login ghcr.io -u '${GITHUB_ACTOR}' --password-stdin"
+
+          ssh -i "$KEY_FILE" -p "$SSH_PORT" -o StrictHostKeyChecking=yes \
+            "${DEPLOY_USER}@${DEPLOY_HOST}" \
+            "cd '${DEPLOY_PATH}' && \
+             NEXUS_DEPLOY_TAG='${RELEASE_VERSION}' \
+             NEXUS_BACKEND_IMAGE='${BACKEND_IMAGE}' \
+             NEXUS_FRONTEND_IMAGE='${FRONTEND_IMAGE}' \
+             bash scripts/deploy_release.sh"

@@ -1,0 +1,154 @@
+{
+  "architecture_id": "arch-finops-autonomous-swarm",
+  "name": "FinOps Autonomous Swarm",
+  "version": "1.0.0",
+  "description": "Autonomous treasury and invoice reconciliation multi-agent topology with ledger isolation and approval guardrails.",
+  "nodes": [
+    {
+      "id": "finops-gateway",
+      "name": "Treasury API Gateway",
+      "type": "api",
+      "trust_level": "low",
+      "permissions": ["mtls:verify", "oauth:scope_finops", "rate:limit"],
+      "metadata": {
+        "zone": "TZ-01 Ingress",
+        "exposure": "partner"
+      }
+    },
+    {
+      "id": "finops-orchestrator",
+      "name": "Treasury Orchestrator",
+      "type": "orchestrator",
+      "trust_level": "privileged",
+      "permissions": ["agent:delegate", "policy:dual_control", "audit:sign"],
+      "metadata": {
+        "zone": "TZ-01 Control Plane",
+        "runtime": "planner-finops"
+      }
+    },
+    {
+      "id": "finops-llm",
+      "name": "Financial Reasoning LLM",
+      "type": "llm",
+      "trust_level": "high",
+      "permissions": ["inference:deterministic", "schema:strict_json"],
+      "metadata": {
+        "zone": "TZ-01 Control Plane",
+        "deployment": "vpc-isolated"
+      }
+    },
+    {
+      "id": "reconciliation-agent",
+      "name": "Ledger Reconciliation Agent",
+      "type": "agent",
+      "trust_level": "medium",
+      "permissions": ["ledger:read", "anomaly:flag", "memory:session_rw"],
+      "metadata": {
+        "zone": "TZ-02 Agent Mesh",
+        "sandbox": "gvisor"
+      }
+    },
+    {
+      "id": "payout-agent",
+      "name": "Payout Approval Agent",
+      "type": "agent",
+      "trust_level": "medium",
+      "permissions": ["erp:propose_batch", "webhook:notify_approver"],
+      "metadata": {
+        "zone": "TZ-02 Agent Mesh",
+        "sandbox": "gvisor"
+      }
+    },
+    {
+      "id": "audit-memory",
+      "name": "Session Audit Memory",
+      "type": "memory",
+      "trust_level": "high",
+      "permissions": ["namespace:finops_only", "ttl:24h"],
+      "metadata": {
+        "zone": "TZ-03 Data Store",
+        "encrypted": true
+      }
+    },
+    {
+      "id": "ledger-db",
+      "name": "General Ledger Database",
+      "type": "database",
+      "trust_level": "privileged",
+      "permissions": ["sql:read_tokenized", "journal:append_verified"],
+      "metadata": {
+        "zone": "TZ-03 Restricted Data",
+        "contains_pii": true
+      }
+    },
+    {
+      "id": "erp-connector",
+      "name": "External ERP Webhook",
+      "type": "external_tool",
+      "trust_level": "untrusted",
+      "permissions": ["http:allowlist_erp", "payload:signed"],
+      "metadata": {
+        "zone": "TZ-03 Egress",
+        "egress": true
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source": "finops-gateway",
+      "target": "finops-orchestrator",
+      "relationship": "submits_reconciliation_job",
+      "data_classification": "confidential",
+      "trust_boundary_crossing": true
+    },
+    {
+      "source": "finops-orchestrator",
+      "target": "finops-llm",
+      "relationship": "evaluates_invoice_policy",
+      "data_classification": "confidential",
+      "trust_boundary_crossing": false
+    },
+    {
+      "source": "finops-orchestrator",
+      "target": "reconciliation-agent",
+      "relationship": "dispatches_ledger_audit",
+      "data_classification": "confidential",
+      "trust_boundary_crossing": true
+    },
+    {
+      "source": "finops-orchestrator",
+      "target": "payout-agent",
+      "relationship": "dispatches_payout_review",
+      "data_classification": "pii",
+      "trust_boundary_crossing": true
+    },
+    {
+      "source": "reconciliation-agent",
+      "target": "ledger-db",
+      "relationship": "queries_ledger_entries",
+      "data_classification": "confidential",
+      "trust_boundary_crossing": true
+    },
+    {
+      "source": "reconciliation-agent",
+      "target": "audit-memory",
+      "relationship": "persists_session_trace",
+      "data_classification": "internal",
+      "trust_boundary_crossing": true
+    },
+    {
+      "source": "payout-agent",
+      "target": "ledger-db",
+      "relationship": "verifies_beneficiary_iban",
+      "data_classification": "pii",
+      "trust_boundary_crossing": true
+    },
+    {
+      "source": "payout-agent",
+      "target": "erp-connector",
+      "relationship": "transmits_signed_payout_notice",
+      "data_classification": "secret",
+      "trust_boundary_crossing": true
+    }
+  ]
+}

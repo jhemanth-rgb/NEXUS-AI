@@ -1,0 +1,183 @@
+# NEXUS-AI Multi-Worker PostgreSQL + Redis Production Compose Stack (Stage 10D.4)
+# Usage:
+#   cp .env.postgres.example .env.postgres
+#   # Edit .env.postgres to set strong POSTGRES_PASSWORD, NEXUS_AUTH_SECRET, and NEXUS_CORS_ORIGINS
+#   docker compose -f docker-compose.postgres.yml --env-file .env.postgres up -d --build
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: "1.0"
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-nexus_ai}
+      POSTGRES_USER: ${POSTGRES_USER:-nexus}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.postgres}
+    volumes:
+      - nexus_pg_data:/var/lib/postgresql/data
+    expose:
+      - "5432"
+    networks:
+      - nexus_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-nexus} -d ${POSTGRES_DB:-nexus_ai}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  redis:
+    image: redis:7-alpine
+    user: "999:1000"
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+    cpus: "0.25"
+    command: ["redis-server", "--dir", "/tmp", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    expose:
+      - "6379"
+    networks:
+      - nexus_internal
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  backend:
+    image: ${NEXUS_BACKEND_IMAGE:-nexus-ai-backend:local}
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "${NEXUS_UVICORN_WORKERS:-4}", "--timeout-graceful-shutdown", "30", "--no-access-log", "--no-server-header"]
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1024m
+    cpus: "2.0"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      NEXUS_ENV: ${NEXUS_ENV:-production}
+      NEXUS_AUTH_SECRET: ${NEXUS_AUTH_SECRET:?Set NEXUS_AUTH_SECRET (>= 32 chars) in .env.postgres}
+      NEXUS_AUTH_KEY_ID: ${NEXUS_AUTH_KEY_ID:-key-2026-12}
+      NEXUS_AUTH_PREVIOUS_SECRETS: ${NEXUS_AUTH_PREVIOUS_SECRETS:-}
+      NEXUS_ACCESS_TOKEN_TTL_MINUTES: ${NEXUS_ACCESS_TOKEN_TTL_MINUTES:-30}
+      NEXUS_CORS_ORIGINS: ${NEXUS_CORS_ORIGINS:?Set NEXUS_CORS_ORIGINS explicitly}
+      NEXUS_ENABLE_API_DOCS: ${NEXUS_ENABLE_API_DOCS:-false}
+      NEXUS_BOOTSTRAP_ADMIN_EMAIL: ${NEXUS_BOOTSTRAP_ADMIN_EMAIL:-}
+      NEXUS_BOOTSTRAP_ADMIN_PASSWORD: ${NEXUS_BOOTSTRAP_ADMIN_PASSWORD:-}
+      NEXUS_BOOTSTRAP_ADMIN_NAME: ${NEXUS_BOOTSTRAP_ADMIN_NAME:-Platform Administrator}
+      NEXUS_DB_URL: postgresql://${POSTGRES_USER:-nexus}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-nexus_ai}
+      NEXUS_DB_POOL_MIN_SIZE: ${NEXUS_DB_POOL_MIN_SIZE:-2}
+      NEXUS_DB_POOL_MAX_SIZE: ${NEXUS_DB_POOL_MAX_SIZE:-10}
+      NEXUS_DB_POOL_TIMEOUT_SECONDS: ${NEXUS_DB_POOL_TIMEOUT_SECONDS:-10}
+      NEXUS_DB_CONNECT_TIMEOUT_SECONDS: ${NEXUS_DB_CONNECT_TIMEOUT_SECONDS:-5}
+      NEXUS_RATE_LIMIT_ENABLED: ${NEXUS_RATE_LIMIT_ENABLED:-true}
+      NEXUS_RATE_LIMIT_BACKEND: redis
+      NEXUS_REDIS_URL: redis://redis:6379/0
+      NEXUS_RATE_LIMIT_FAIL_CLOSED: ${NEXUS_RATE_LIMIT_FAIL_CLOSED:-true}
+      NEXUS_RATE_LIMIT_LOGIN_MAX: ${NEXUS_RATE_LIMIT_LOGIN_MAX:-10}
+      NEXUS_RATE_LIMIT_LOGIN_WINDOW_SECONDS: ${NEXUS_RATE_LIMIT_LOGIN_WINDOW_SECONDS:-60}
+      NEXUS_RATE_LIMIT_AUTH_SENSITIVE_MAX: ${NEXUS_RATE_LIMIT_AUTH_SENSITIVE_MAX:-15}
+      NEXUS_RATE_LIMIT_ANALYSIS_MAX: ${NEXUS_RATE_LIMIT_ANALYSIS_MAX:-15}
+      NEXUS_RATE_LIMIT_MUTATION_MAX: ${NEXUS_RATE_LIMIT_MUTATION_MAX:-30}
+      NEXUS_TRUSTED_PROXIES: ${NEXUS_TRUSTED_PROXIES:-127.0.0.1/32,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}
+      NEXUS_LOG_LEVEL: ${NEXUS_LOG_LEVEL:-INFO}
+      NEXUS_LOG_FORMAT: ${NEXUS_LOG_FORMAT:-json}
+      NEXUS_REQUEST_ID_HEADER: ${NEXUS_REQUEST_ID_HEADER:-X-Request-ID}
+      NEXUS_SERVICE_NAME: ${NEXUS_SERVICE_NAME:-nexus-ai-backend}
+      NEXUS_METRICS_ENABLED: ${NEXUS_METRICS_ENABLED:-true}
+      PROMETHEUS_MULTIPROC_DIR: /tmp/prometheus_multiproc
+    expose:
+      - "8000"
+    networks:
+      - nexus_internal
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request, sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/ready', timeout=3).status == 200 else 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    stop_grace_period: 35s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  frontend:
+    image: ${NEXUS_FRONTEND_IMAGE:-nexus-ai-frontend:local}
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        VITE_API_BASE_URL: /
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    cpus: "0.5"
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      NEXUS_TLS_ENABLED: ${NEXUS_TLS_ENABLED:-true}
+      NEXUS_HTTPS_PORT: ${NEXUS_HTTPS_PORT:-8443}
+      NEXUS_TLS_CERT_FILE: ${NEXUS_TLS_CERT_FILE:-/etc/nginx/certs/tls.crt}
+      NEXUS_TLS_KEY_FILE: ${NEXUS_TLS_KEY_FILE:-/etc/nginx/certs/tls.key}
+    volumes:
+      - ${NEXUS_TLS_CERT_DIR:-./certs}:/etc/nginx/certs:ro
+    ports:
+      - "${NEXUS_BIND_HOST:-127.0.0.1}:${NEXUS_HTTP_PORT:-8080}:8080"
+      - "${NEXUS_BIND_HOST:-127.0.0.1}:${NEXUS_HTTPS_PORT:-8443}:8443"
+    networks:
+      - nexus_internal
+    healthcheck:
+      test: ["CMD-SHELL", "if [ \"${NEXUS_TLS_ENABLED:-true}\" = \"true\" ]; then curl -fsSk https://127.0.0.1:8443/nginx-health >/dev/null; else curl -fsS http://127.0.0.1:8080/nginx-health >/dev/null; fi"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+volumes:
+  nexus_pg_data:
+
+networks:
+  nexus_internal:
+    driver: bridge

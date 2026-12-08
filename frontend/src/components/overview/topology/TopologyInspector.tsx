@@ -6,13 +6,17 @@ import { StatusPill } from '../../common/StatusPill'
 interface TopologyInspectorProps {
   node: TopologyNodeData | null
   quarantined: boolean
-  onToggleQuarantine: (nodeId: string) => void
+  canWriteWorkspace: boolean
+  isMutating: boolean
+  onToggleQuarantine: (nodeId: string, currentlyIsolated: boolean) => void
   onClose: () => void
 }
 
 export function TopologyInspector({
   node,
   quarantined,
+  canWriteWorkspace,
+  isMutating,
   onToggleQuarantine,
   onClose,
 }: TopologyInspectorProps) {
@@ -169,15 +173,27 @@ export function TopologyInspector({
             <div className="mt-3 border-t border-[#1E2B52] pt-2.5">
               <button
                 type="button"
-                onClick={() => onToggleQuarantine(node.id)}
-                className={`flex w-full items-center justify-center gap-1.5 rounded border px-3 py-2 font-display text-[11px] font-semibold tracking-[0.1em] uppercase transition ${
+                disabled={isMutating || !canWriteWorkspace}
+                title={
+                  !canWriteWorkspace
+                    ? 'Read-only VIEWER role cannot isolate or release topology nodes'
+                    : undefined
+                }
+                onClick={() => onToggleQuarantine(node.id, quarantined)}
+                className={`flex w-full items-center justify-center gap-1.5 rounded border px-3 py-2 font-display text-[11px] font-semibold tracking-[0.1em] uppercase transition disabled:cursor-not-allowed disabled:opacity-45 ${
                   quarantined
                     ? 'border-[#22E4FF]/60 bg-[#22E4FF]/15 text-[#22E4FF] hover:bg-[#22E4FF]/25'
                     : 'border-[#FF4D6A]/60 bg-[#FF4D6A]/15 text-[#FF8FA3] hover:bg-[#FF4D6A]/25'
                 }`}
               >
                 <ShieldCheck className="h-3.5 w-3.5" />
-                {quarantined ? 'Release Local Isolation' : 'Isolate in View (Local)'}
+                {isMutating
+                  ? 'Updating Backend...'
+                  : !canWriteWorkspace
+                    ? 'Read-Only (VIEWER)'
+                    : quarantined
+                      ? 'Release Quarantine'
+                      : 'Isolate Node (Persist)'}
               </button>
             </div>
           </div>

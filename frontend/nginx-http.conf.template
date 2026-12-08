@@ -1,0 +1,63 @@
+worker_processes auto;
+pid /tmp/nginx.pid;
+error_log /dev/stderr warn;
+
+events {
+    worker_connections 1024;
+}
+
+http {
+    include       /etc/nginx/mime.types;
+    default_type  application/octet-stream;
+
+    map $http_x_request_id $nexus_request_id {
+        "~^[A-Za-z0-9._-]{1,64}$" $http_x_request_id;
+        default "ngx-$request_id";
+    }
+
+    log_format nexus_json escape=json '{'
+        '"timestamp":"$time_iso8601",'
+        '"service":"nexus-ai-proxy",'
+        '"request_id":"$nexus_request_id",'
+        '"remote_addr":"$remote_addr",'
+        '"method":"$request_method",'
+        '"uri":"$uri",'
+        '"status":$status,'
+        '"body_bytes_sent":$body_bytes_sent,'
+        '"request_time":$request_time,'
+        '"upstream_response_time":"$upstream_response_time",'
+        '"scheme":"$scheme"'
+    '}';
+
+    access_log /dev/stdout nexus_json;
+    server_tokens off;
+    sendfile      on;
+    tcp_nopush    on;
+    keepalive_timeout 65;
+
+    client_body_temp_path /tmp/client_temp;
+    proxy_temp_path       /tmp/proxy_temp;
+    fastcgi_temp_path     /tmp/fastcgi_temp;
+    uwsgi_temp_path       /tmp/uwsgi_temp;
+    scgi_temp_path        /tmp/scgi_temp;
+
+    client_max_body_size 1m;
+
+    gzip on;
+    gzip_vary on;
+    gzip_min_length 1024;
+    gzip_types text/plain text/css application/json application/javascript text/xml application/xml application/xml+rss text/javascript image/svg+xml;
+
+    upstream nexus_backend {
+        server backend:8000;
+        keepalive 16;
+    }
+
+    # Explicit local development HTTP listener (TLS disabled)
+    server {
+        listen 8080;
+        server_name _;
+
+        include /etc/nginx/nexus-common-locations.conf;
+    }
+}

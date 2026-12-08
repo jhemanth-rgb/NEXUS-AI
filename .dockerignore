@@ -1,0 +1,58 @@
+# Git & editor files
+.git
+.gitignore
+.DS_Store
+Thumbs.db
+.vscode
+.idea
+*.swp
+*.swo
+
+# Secrets, TLS keys/certs & local env overrides (never bake into images)
+.env
+.env.*
+!.env.example
+!.env.compose.example
+!.env.postgres.example
+!.env.monitoring.example
+!.env.backup.example
+monitoring/alertmanager/secrets
+backup/secrets
+certs
+*.pem
+*.key
+*.crt
+*.csr
+*.secret
+*.pgdump.age
+*.agekey
+
+# Python local environments, caches, tests & active SQLite databases
+backend/.venv
+backend/venv
+backend/tests
+backend/data
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+__pycache__
+*.py[cod]
+*$py.class
+.pytest_cache
+.coverage
+htmlcov
+*.egg-info
+
+# Node dependencies & local frontend build artifacts
+frontend/node_modules
+frontend/dist
+frontend/dist-ssr
+*.tsbuildinfo
+
+# Non-runtime research, benchmark & docs
+benchmark
+research
+docs
+*.log

@@ -1,0 +1,7 @@
+# CI/CD quality, static analysis, and dependency vulnerability scanners.
+# Never installed inside production runtime Docker containers.
+-r requirements.txt
+pip-audit==2.10.1
+bandit==1.9.4
+ruff==0.17.6
+PyYAML==6.0.4

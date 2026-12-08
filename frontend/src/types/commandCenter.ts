@@ -192,4 +192,5 @@ export interface NotificationItem {
   detail: string
   severity: SeverityLevel
   timeAgo: string
+  throughputRpm?: number
 }

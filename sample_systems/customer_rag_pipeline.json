@@ -1,0 +1,147 @@
+{
+  "architecture_id": "arch-customer-rag-pipeline",
+  "name": "Customer RAG Pipeline",
+  "version": "1.0.0",
+  "description": "High-volume customer support retrieval-augmented generation pipeline with CRM lookup and external ticketing integration.",
+  "nodes": [
+    {
+      "id": "support-api",
+      "name": "Customer Portal API",
+      "type": "api",
+      "trust_level": "untrusted",
+      "permissions": ["jwt:customer", "prompt:length_cap"],
+      "metadata": {
+        "zone": "TZ-01 Ingress",
+        "exposure": "public"
+      }
+    },
+    {
+      "id": "rag-orchestrator",
+      "name": "RAG Router Orchestrator",
+      "type": "orchestrator",
+      "trust_level": "privileged",
+      "permissions": ["agent:route", "guardrail:apply", "audit:emit"],
+      "metadata": {
+        "zone": "TZ-01 Control Plane",
+        "runtime": "rag-router"
+      }
+    },
+    {
+      "id": "response-llm",
+      "name": "Support Response LLM",
+      "type": "llm",
+      "trust_level": "high",
+      "permissions": ["inference:grounded_only", "citation:enforce"],
+      "metadata": {
+        "zone": "TZ-01 Control Plane",
+        "deployment": "managed-vpc"
+      }
+    },
+    {
+      "id": "retrieval-agent",
+      "name": "Knowledge Retrieval Agent",
+      "type": "agent",
+      "trust_level": "medium",
+      "permissions": ["vector:query_kb", "chunk:rank"],
+      "metadata": {
+        "zone": "TZ-02 Agent Mesh",
+        "sandbox": "container"
+      }
+    },
+    {
+      "id": "ticket-agent",
+      "name": "Ticket Resolution Agent",
+      "type": "agent",
+      "trust_level": "medium",
+      "permissions": ["crm:read_customer", "ticket:update_external"],
+      "metadata": {
+        "zone": "TZ-02 Agent Mesh",
+        "sandbox": "container"
+      }
+    },
+    {
+      "id": "kb-vector-db",
+      "name": "KB Vector Database",
+      "type": "vector_database",
+      "trust_level": "medium",
+      "permissions": ["kb:read_public_and_internal"],
+      "metadata": {
+        "zone": "TZ-03 Data Store",
+        "external_ingestion": true
+      }
+    },
+    {
+      "id": "crm-db",
+      "name": "CRM Customer Database",
+      "type": "database",
+      "trust_level": "privileged",
+      "permissions": ["sql:read_masked", "pii:strict_row_policy"],
+      "metadata": {
+        "zone": "TZ-03 Restricted Data",
+        "contains_pii": true
+      }
+    },
+    {
+      "id": "zendesk-tool",
+      "name": "External Ticketing Tool",
+      "type": "external_tool",
+      "trust_level": "low",
+      "permissions": ["ticket:comment", "attachment:disabled"],
+      "metadata": {
+        "zone": "TZ-03 Egress",
+        "egress": true
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source": "support-api",
+      "target": "rag-orchestrator",
+      "relationship": "submits_customer_query",
+      "data_classification": "pii",
+      "trust_boundary_crossing": true
+    },
+    {
+      "source": "rag-orchestrator",
+      "target": "response-llm",
+      "relationship": "synthesizes_grounded_answer",
+      "data_classification": "confidential",
+      "trust_boundary_crossing": false
+    },
+    {
+      "source": "rag-orchestrator",
+      "target": "retrieval-agent",
+      "relationship": "requests_kb_grounding",
+      "data_classification": "internal",
+      "trust_boundary_crossing": true
+    },
+    {
+      "source": "rag-orchestrator",
+      "target": "ticket-agent",
+      "relationship": "escalates_account_ticket",
+      "data_classification": "pii",
+      "trust_boundary_crossing": true
+    },
+    {
+      "source": "retrieval-agent",
+      "target": "kb-vector-db",
+      "relationship": "fetches_semantic_articles",
+      "data_classification": "internal",
+      "trust_boundary_crossing": false
+    },
+    {
+      "source": "ticket-agent",
+      "target": "crm-db",
+      "relationship": "reads_customer_entitlements",
+      "data_classification": "pii",
+      "trust_boundary_crossing": true
+    },
+    {
+      "source": "ticket-agent",
+      "target": "zendesk-tool",
+      "relationship": "posts_ticket_resolution",
+      "data_classification": "confidential",
+      "trust_boundary_crossing": true
+    }
+  ]
+}

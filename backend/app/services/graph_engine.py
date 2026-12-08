@@ -6,6 +6,7 @@ from collections import Counter
 
 import networkx as nx
 
+from app.core.config import settings
 from app.models.architecture import (
     ArchitectureAnalysisResponse,
     ArchitectureEdge,
@@ -65,6 +66,9 @@ def build_architecture_graph(architecture: ArchitectureSchema) -> nx.DiGraph:
             metadata=dict(node.metadata),
         )
 
+    bridge_cutoff = settings.graph_bridge_cutoff
+    max_inspections = settings.graph_max_path_inspections
+    inspected_bridge_paths = 0
     for edge in architecture.edges:
         if graph.has_edge(edge.source, edge.target):
             existing = graph[edge.source][edge.target]
@@ -106,17 +110,19 @@ def identify_single_points_of_failure(graph: nx.DiGraph) -> set[str]:
 
         predecessors = list(graph.predecessors(node_id))
         successors = list(graph.successors(node_id))
-        reduced_graph = graph.copy()
-        reduced_graph.remove_node(node_id)
+        reduced_view = graph.subgraph([n for n in graph.nodes if n != node_id])
 
-        severs_directed_path = any(
-            pred != succ
-            and pred in reduced_graph
-            and succ in reduced_graph
-            and not nx.has_path(reduced_graph, pred, succ)
-            for pred in predecessors
-            for succ in successors
-        )
+        severs_directed_path = False
+        for pred in predecessors:
+            if pred not in reduced_view:
+                continue
+            reachable = nx.descendants(reduced_view, pred)
+            if any(
+                pred != succ and succ in reduced_view and succ not in reachable
+                for succ in successors
+            ):
+                severs_directed_path = True
+                break
         if severs_directed_path:
             spofs.add(node_id)
 
@@ -130,6 +136,9 @@ def identify_trust_boundary_crossings(
     """Identify edges crossing declared trust boundaries or differing node trust tiers."""
     crossings: list[TrustBoundaryCrossing] = []
 
+    bridge_cutoff = settings.graph_bridge_cutoff
+    max_inspections = settings.graph_max_path_inspections
+    inspected_bridge_paths = 0
     for edge in architecture.edges:
         src_node = node_map[edge.source]
         tgt_node = node_map[edge.target]
@@ -192,7 +201,8 @@ def identify_sensitive_data_flow_paths(
     if graph.number_of_edges() == 0:
         return []
 
-    max_cutoff = min(max(graph.number_of_nodes(), 2), 8)
+    max_cutoff = min(max(graph.number_of_nodes(), 2), settings.graph_path_cutoff)
+    max_inspections = settings.graph_max_path_inspections
     entry_nodes = [n for n in graph.nodes if graph.in_degree(n) == 0]
     source_candidates = entry_nodes if entry_nodes else list(graph.nodes)
     sink_candidates = [
@@ -243,20 +253,25 @@ def identify_sensitive_data_flow_paths(
             reaches_external_or_low_trust=reaches_external_or_low,
         )
 
+    inspected_paths = 0
     for src in source_candidates:
         for dst in sink_candidates:
             if src == dst:
                 continue
             for path in nx.all_simple_paths(graph, source=src, target=dst, cutoff=max_cutoff):
+                inspected_paths += 1
                 record_path(path)
-                if len(discovered_paths) >= 100:
+                if len(discovered_paths) >= 100 or inspected_paths >= max_inspections:
                     break
-            if len(discovered_paths) >= 100:
+            if len(discovered_paths) >= 100 or inspected_paths >= max_inspections:
                 break
-        if len(discovered_paths) >= 100:
+        if len(discovered_paths) >= 100 or inspected_paths >= max_inspections:
             break
 
     # Ensure every direct sensitive edge is represented even inside cyclic topologies
+    bridge_cutoff = settings.graph_bridge_cutoff
+    max_inspections = settings.graph_max_path_inspections
+    inspected_bridge_paths = 0
     for edge in architecture.edges:
         if edge.data_classification in SENSITIVE_CLASSIFICATIONS:
             key = (edge.source, edge.target)
@@ -274,6 +289,105 @@ def identify_sensitive_data_flow_paths(
         reverse=True,
     )
     return sorted_paths[:50]
+
+
+def identify_read_exfil_bridges(
+    architecture: ArchitectureSchema,
+    graph: nx.DiGraph | None = None,
+    node_map: dict[str, ArchitectureNode] | None = None,
+) -> list[dict[str, object]]:
+    """Detect agents bridging sensitive stores (read edge) and external/low-trust egress."""
+    g = graph if graph is not None else build_architecture_graph(architecture)
+    nodes = node_map if node_map is not None else {n.id: n for n in architecture.nodes}
+    bridges: list[dict[str, object]] = []
+    seen_keys: set[tuple[str, ...]] = set()
+
+    store_types = {"database", "vector_database", "memory"}
+    egress_ids = [
+        nid
+        for nid in g.nodes
+        if nodes[nid].type == "external_tool"
+        or nodes[nid].trust_level in {"low", "untrusted"}
+        or bool(nodes[nid].metadata.get("egress"))
+    ]
+
+    bridge_cutoff = settings.graph_bridge_cutoff
+    max_inspections = settings.graph_max_path_inspections
+    inspected_bridge_paths = 0
+    for edge in architecture.edges:
+        src_node = nodes[edge.source]
+        tgt_node = nodes[edge.target]
+
+        # Pattern 1: Agent/orchestrator queries/reads a sensitive data store (edge points agent -> store)
+        if (
+            src_node.type in {"agent", "orchestrator", "llm"}
+            and tgt_node.type in store_types
+            and (
+                edge.data_classification in SENSITIVE_CLASSIFICATIONS
+                or bool(tgt_node.metadata.get("contains_pii"))
+            )
+        ):
+            bridge_id = src_node.id
+            store_id = tgt_node.id
+            read_rel = edge.relationship
+            read_cls = edge.data_classification
+        # Pattern 2: Sensitive data store feeds directly into an agent/orchestrator
+        elif (
+            src_node.type in store_types
+            and tgt_node.type in {"agent", "orchestrator"}
+            and (
+                edge.data_classification in SENSITIVE_CLASSIFICATIONS
+                or bool(src_node.metadata.get("contains_pii"))
+            )
+        ):
+            bridge_id = tgt_node.id
+            store_id = src_node.id
+            read_rel = edge.relationship
+            read_cls = edge.data_classification
+        else:
+            continue
+
+        store_node = nodes[store_id]
+        for egress_id in egress_ids:
+            if egress_id in {bridge_id, store_id}:
+                continue
+            for tail_path in nx.all_simple_paths(
+                g, source=bridge_id, target=egress_id, cutoff=bridge_cutoff
+            ):
+                inspected_bridge_paths += 1
+                if inspected_bridge_paths > max_inspections:
+                    return bridges
+                if store_id in tail_path:
+                    continue
+                # Require outbound segment to carry >= internal/confidential or bridge sensitive store
+                tail_cls: list[DataClassification] = [read_cls]
+                for idx in range(len(tail_path) - 1):
+                    tail_cls.append(g[tail_path[idx]][tail_path[idx + 1]]["highest_classification"])
+
+                logical_path = [store_id, *tail_path]
+                key = tuple(logical_path)
+                if key in seen_keys:
+                    continue
+                seen_keys.add(key)
+
+                highest_cls = max(tail_cls, key=lambda c: CLASSIFICATION_RANK[c])
+                if bool(store_node.metadata.get("contains_pii")) and CLASSIFICATION_RANK[highest_cls] < CLASSIFICATION_RANK["pii"]:
+                    highest_cls = "pii"
+
+                bridges.append(
+                    {
+                        "path": logical_path,
+                        "path_names": [nodes[nid].name for nid in logical_path],
+                        "classifications": tail_cls,
+                        "highest_classification": highest_cls,
+                        "read_relationship": read_rel,
+                        "bridge_node_id": bridge_id,
+                    }
+                )
+                if len(bridges) >= 24:
+                    return bridges
+
+    return bridges
 
 
 def compute_blast_radius(

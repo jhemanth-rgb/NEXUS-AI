@@ -6,10 +6,24 @@ Thumbs.db
 *.swp
 *.swo
 
-# Environment variables
+# Secrets & TLS certificates/keys (never commit real keys or certs)
 .env
 .env.*
 !.env.example
+!.env.compose.example
+!.env.postgres.example
+!.env.monitoring.example
+!.env.backup.example
+monitoring/alertmanager/secrets/
+backup/secrets/
+*.secret
+*.pgdump.age
+*.agekey
+certs/
+*.pem
+*.key
+*.crt
+*.csr
 
 # Frontend
 frontend/node_modules/
@@ -21,6 +35,9 @@ frontend/*.local
 # Backend / Python
 backend/.venv/
 backend/venv/
+backend/data/
+*.db
+*.sqlite*
 __pycache__/
 *.py[cod]
 *$py.class

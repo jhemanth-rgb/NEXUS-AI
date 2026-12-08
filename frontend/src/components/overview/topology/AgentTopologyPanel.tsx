@@ -37,9 +37,11 @@ interface AgentTopologyPanelProps {
   connectionStatus: BackendConnectionStatus
   isLoading: boolean
   isAnalyzed: boolean
+  canWriteWorkspace: boolean
+  mutatingNodeId: string | null
   errorMessage: string | null
   onSelectNode: (nodeId: string | null) => void
-  onToggleQuarantine: (nodeId: string) => void
+  onToggleQuarantine: (nodeId: string, currentlyIsolated: boolean) => void
   onRefresh: () => void
   onAnalyze: () => void
 }
@@ -96,6 +98,8 @@ export function AgentTopologyPanel({
   connectionStatus,
   isLoading,
   isAnalyzed,
+  canWriteWorkspace,
+  mutatingNodeId,
   errorMessage,
   onSelectNode,
   onToggleQuarantine,
@@ -168,7 +172,7 @@ export function AgentTopologyPanel({
           pathType: effectiveType,
           channelLabel:
             sourceQuarantined || targetQuarantined
-              ? 'Isolated (Local)'
+              ? 'Isolated (Quarantined)'
               : spec.channelLabel,
         },
       }
@@ -255,8 +259,10 @@ export function AgentTopologyPanel({
               </button>
               <button
                 type="button"
+                disabled={!canWriteWorkspace}
+                title={!canWriteWorkspace ? 'Read-only VIEWER role cannot trigger workspace analysis' : undefined}
                 onClick={onAnalyze}
-                className="inline-flex items-center gap-1.5 rounded border border-[#8B5CF6]/60 bg-[#8B5CF6]/15 px-3 py-1.5 font-display text-[11px] font-semibold tracking-[0.08em] text-[#C4B5FD] uppercase hover:bg-[#8B5CF6]/25"
+                className="inline-flex items-center gap-1.5 rounded border border-[#8B5CF6]/60 bg-[#8B5CF6]/15 px-3 py-1.5 font-display text-[11px] font-semibold tracking-[0.08em] text-[#C4B5FD] uppercase hover:bg-[#8B5CF6]/25 disabled:cursor-not-allowed disabled:opacity-45"
               >
                 <Sparkles className="h-3.5 w-3.5" />
                 Analyze Architecture
@@ -301,6 +307,8 @@ export function AgentTopologyPanel({
             <TopologyInspector
               node={selectedNode}
               quarantined={selectedNode ? quarantinedIds.includes(selectedNode.id) : false}
+              canWriteWorkspace={canWriteWorkspace}
+              isMutating={selectedNode ? mutatingNodeId === selectedNode.id : false}
               onToggleQuarantine={onToggleQuarantine}
               onClose={() => onSelectNode(null)}
             />

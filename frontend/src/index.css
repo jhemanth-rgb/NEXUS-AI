@@ -147,3 +147,97 @@
   stroke-dasharray: 4 4;
   animation: nexus-pulse-flow 1.8s linear infinite;
 }
+
+/* Print-optimized Security Dossier Export */
+@media print {
+  @page {
+    size: auto;
+    margin: 12mm;
+  }
+
+  aside,
+  .no-print,
+  .nexus-panel > span[aria-hidden="true"] {
+    display: none !important;
+  }
+
+  html,
+  body,
+  #root,
+  .nexus-grid-bg,
+  .nexus-grid-bg > div {
+    display: block !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #0f172a !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  main {
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+
+  .nexus-report-print {
+    display: block !important;
+  }
+
+  .nexus-report-print > .grid {
+    display: block !important;
+  }
+
+  .nexus-report-print > .grid > * {
+    margin-bottom: 12px !important;
+  }
+
+  .nexus-report-print .grid .nexus-panel {
+    margin-bottom: 12px !important;
+  }
+
+  .nexus-panel {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+    clip-path: none !important;
+    background: #ffffff !important;
+    border: 1px solid #94a3b8 !important;
+    box-shadow: none !important;
+    margin-bottom: 12px !important;
+    break-inside: auto !important;
+  }
+
+  .nexus-panel > header {
+    display: flex !important;
+    background: #f1f5f9 !important;
+    border-bottom: 1px solid #cbd5e1 !important;
+    padding: 10px 14px !important;
+    break-after: avoid !important;
+  }
+
+  .nexus-panel > div {
+    display: block !important;
+    padding: 12px 14px !important;
+  }
+
+  .nexus-print-card {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    background: #f8fafc !important;
+    border-color: #cbd5e1 !important;
+  }
+
+  .nexus-report-print div[class*="bg-["],
+  .nexus-report-print span[class*="bg-["] {
+    background-color: #f8fafc !important;
+    border-color: #cbd5e1 !important;
+  }
+
+  .nexus-report-print * {
+    color: #0f172a !important;
+    text-shadow: none !important;
+  }
+}
