@@ -39,8 +39,8 @@ USER 10001:10001
 EXPOSE 8000
 
 HEALTHCHECK --interval=10s --timeout=5s --retries=5 --start-period=15s \
-    CMD ["python", "-c", "import urllib.request, sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/ready', timeout=3).status == 200 else 1)"]
+    CMD ["python", "-c", "import os, urllib.request, sys; port = os.environ.get('PORT', '').strip() or '8000'; sys.exit(0 if urllib.request.urlopen(f'http://127.0.0.1:{port}/api/v1/health/ready', timeout=3).status == 200 else 1)"]
 
 ENTRYPOINT ["/app/backend/docker-entrypoint.sh"]
-# Single worker strictly required for SQLite WAL single-instance profile + graceful drain
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--timeout-graceful-shutdown", "30", "--no-access-log", "--no-server-header"]
+# Bind 0.0.0.0 and honor injected PORT (e.g. Railway) while defaulting to single-worker 8000 for SQLite WAL safety
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port \"${PORT:-8000}\" --workers \"${NEXUS_UVICORN_WORKERS:-1}\" --timeout-graceful-shutdown 30 --no-access-log --no-server-header"]

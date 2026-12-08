@@ -267,3 +267,13 @@ def test_sbom_output_directories_created_before_sbom_actions() -> None:
             assert re.search(rf"\bmkdir\s+-p\b[^\n]*\b{re.escape(out_dir)}\b", prior_run_scripts), (
                 f"{rel_path}:{job_name} must run 'mkdir -p {out_dir}' before first anchore/sbom-action step"
             )
+
+
+def test_backend_dockerfile_supports_injected_port_and_zero_bind() -> None:
+    """Backend Dockerfile must bind 0.0.0.0 and honor injected PORT in both runtime CMD and HEALTHCHECK."""
+    dockerfile_txt = (REPO_ROOT / "backend" / "Dockerfile").read_text(encoding="utf-8")
+    assert '--host 0.0.0.0' in dockerfile_txt
+    assert '${PORT:-8000}' in dockerfile_txt
+    assert '${NEXUS_UVICORN_WORKERS:-1}' in dockerfile_txt
+    assert "/api/v1/health/ready" in dockerfile_txt
+    assert "os.environ.get('PORT'" in dockerfile_txt
