@@ -256,7 +256,7 @@ jobs:
         with:
           images: nexus-ai-backend
           tags: |
-            type=sha,prefix=sha-
+            type=sha,prefix=sha-,format=long
             type=ref,event=pr
 
       - name: Generate OCI metadata & versioned tags (Frontend)
@@ -265,7 +265,16 @@ jobs:
         with:
           images: nexus-ai-frontend
           tags: |
-            type=sha,prefix=sha-
+            type=sha,prefix=sha-,format=long
+            type=ref,event=pr
+
+      - name: Generate OCI metadata & versioned tags (Backup)
+        id: meta_backup
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: nexus-ai-backup
+          tags: |
+            type=sha,prefix=sha-,format=long
             type=ref,event=pr
 
       - name: Build production backend image
@@ -297,15 +306,17 @@ jobs:
           file: backup/Dockerfile
           load: true
           push: false
-          tags: nexus-ai-backup:sha-${{ github.sha }}
+          tags: ${{ steps.meta_backup.outputs.tags }}
+          labels: ${{ steps.meta_backup.outputs.labels }}
 
       - name: Verify Docker image layer hygiene (no embedded secrets or dev DB)
         run: |
-          BACKEND_IMG=$(head -n1 <<< "${{ steps.meta_backend.outputs.tags }}")
-          FRONTEND_IMG=$(head -n1 <<< "${{ steps.meta_frontend.outputs.tags }}")
+          BACKEND_IMG="nexus-ai-backend:sha-${{ github.sha }}"
+          FRONTEND_IMG="nexus-ai-frontend:sha-${{ github.sha }}"
           BACKUP_IMG="nexus-ai-backup:sha-${{ github.sha }}"
           HYGIENE_RE='NEXUS_AUTH_SECRET|POSTGRES_PASSWORD|(^|[/[:space:]"=])\.env([./[:space:]"=;]|$)|BEGIN (RSA|EC|OPENSSH|PGP|PRIVATE) KEY|/Users/|nexus\.db|nexus_dev\.db|\.sqlite|\.pem|\.key|\.crt|\.agekey'
           for IMG in "$BACKEND_IMG" "$FRONTEND_IMG" "$BACKUP_IMG"; do
+            docker image inspect "$IMG" >/dev/null
             echo "Checking layer history and filesystem hygiene for $IMG"
             if docker history --no-trunc "$IMG" | grep -iE "$HYGIENE_RE"; then
               echo "ERROR: sensitive artifact or secret pattern found in layer history of $IMG"

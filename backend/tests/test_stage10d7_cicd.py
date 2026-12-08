@@ -156,3 +156,79 @@ def test_ci_docker_layer_hygiene_checks_all_images_without_envsh_false_positive(
         check=False,
     )
     assert benign.returncode != 0, "HYGIENE_RE must not falsely flag nginx 15-local-resolvers.envsh"
+
+
+def test_ci_docker_build_to_trivy_and_sbom_tag_consistency() -> None:
+    """Build steps load full 40-char SHA tags into Docker daemon matching Trivy and SBOM image refs."""
+    ci = yaml.safe_load((REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))
+    steps = ci["jobs"]["docker-build-scan-sbom"]["steps"]
+
+    expected_images = {
+        "meta_backend": "nexus-ai-backend",
+        "meta_frontend": "nexus-ai-frontend",
+        "meta_backup": "nexus-ai-backup",
+    }
+    for meta_id, image_name in expected_images.items():
+        meta_step = next((s for s in steps if s.get("id") == meta_id), None)
+        assert meta_step is not None, f"Missing metadata step '{meta_id}'"
+        with_cfg = meta_step["with"]
+        assert with_cfg["images"] == image_name
+        tags_spec = with_cfg["tags"]
+        assert "type=sha" in tags_spec
+        assert "prefix=sha-" in tags_spec
+        assert "format=long" in tags_spec, f"{meta_id} must set format=long to match full github.sha"
+
+    build_steps = [
+        s for s in steps if str(s.get("uses", "")).startswith("docker/build-push-action@")
+    ]
+    assert len(build_steps) == 3
+    for bstep in build_steps:
+        with_cfg = bstep["with"]
+        assert with_cfg.get("load") is True
+        assert with_cfg.get("push") is False
+        assert "outputs.tags" in str(with_cfg.get("tags", ""))
+
+    hygiene_step = next(
+        s for s in steps if "layer hygiene" in str(s.get("name", "")).lower()
+    )
+    assert 'docker image inspect "$IMG"' in hygiene_step["run"]
+
+    canonical_refs = {
+        "nexus-ai-backend:sha-${{ github.sha }}",
+        "nexus-ai-frontend:sha-${{ github.sha }}",
+        "nexus-ai-backup:sha-${{ github.sha }}",
+    }
+    trivy_refs = {
+        s["with"]["image-ref"]
+        for s in steps
+        if str(s.get("uses", "")).startswith("aquasecurity/trivy-action@")
+    }
+    assert trivy_refs == canonical_refs
+
+    sbom_refs = {
+        s["with"]["image"]
+        for s in steps
+        if str(s.get("uses", "")).startswith("anchore/sbom-action@")
+    }
+    assert sbom_refs == {
+        "nexus-ai-backend:sha-${{ github.sha }}",
+        "nexus-ai-frontend:sha-${{ github.sha }}",
+    }
+
+    rel = yaml.safe_load((REPO_ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8"))
+    rel_steps = rel["jobs"]["build-scan-push-images"]["steps"]
+    rel_loaded_tags = {
+        s["with"]["tags"]
+        for s in rel_steps
+        if str(s.get("uses", "")).startswith("docker/build-push-action@")
+        and s["with"].get("load") is True
+    }
+    rel_trivy_refs = {
+        s["with"]["image-ref"]
+        for s in rel_steps
+        if str(s.get("uses", "")).startswith("aquasecurity/trivy-action@")
+    }
+    assert rel_trivy_refs == rel_loaded_tags == {
+        "release-candidate-backend:${{ github.sha }}",
+        "release-candidate-frontend:${{ github.sha }}",
+    }
