@@ -126,3 +126,33 @@ def test_ci_benchmark_verification_and_deploy_script_syntax() -> None:
         check=False,
     )
     assert bash_chk.returncode == 0, bash_chk.stderr
+
+
+def test_ci_docker_layer_hygiene_checks_all_images_without_envsh_false_positive() -> None:
+    """Layer hygiene verifies backend, frontend, and backup images while allowing .envsh base layers."""
+    ci_path = REPO_ROOT / ".github" / "workflows" / "ci.yml"
+    raw_ci = ci_path.read_text(encoding="utf-8")
+    assert 'for IMG in "$BACKEND_IMG" "$FRONTEND_IMG" "$BACKUP_IMG"' in raw_ci
+
+    match = re.search(r"HYGIENE_RE='([^']+)'", raw_ci)
+    assert match is not None, "ci.yml must define HYGIENE_RE for layer hygiene checks"
+    posix_re = match.group(1)
+
+    for forbidden in ("COPY .env /app", "COPY backend/.env.production .", "ENV NEXUS_AUTH_SECRET=x", "COPY key.pem /etc/", "COPY /Users/dev/x /app/"):
+        chk = subprocess.run(
+            ["grep", "-iE", posix_re],
+            input=forbidden,
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        assert chk.returncode == 0, f"Expected HYGIENE_RE to catch {forbidden!r}"
+
+    benign = subprocess.run(
+        ["grep", "-iE", posix_re],
+        input="COPY 15-local-resolvers.envsh /docker-entrypoint.d # buildkit\n",
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    assert benign.returncode != 0, "HYGIENE_RE must not falsely flag nginx 15-local-resolvers.envsh"

@@ -303,9 +303,37 @@ jobs:
         run: |
           BACKEND_IMG=$(head -n1 <<< "${{ steps.meta_backend.outputs.tags }}")
           FRONTEND_IMG=$(head -n1 <<< "${{ steps.meta_frontend.outputs.tags }}")
-          docker history --no-trunc "$BACKEND_IMG" | grep -iE 'NEXUS_AUTH_SECRET|POSTGRES_PASSWORD|\.env' && exit 1 || true
-          docker history --no-trunc "$FRONTEND_IMG" | grep -iE 'NEXUS_AUTH_SECRET|POSTGRES_PASSWORD|\.env' && exit 1 || true
-          docker run --rm --entrypoint sh "$BACKEND_IMG" -c 'test ! -e /app/backend/data/nexus.db && test ! -e /app/backend/.env'
+          BACKUP_IMG="nexus-ai-backup:sha-${{ github.sha }}"
+          HYGIENE_RE='NEXUS_AUTH_SECRET|POSTGRES_PASSWORD|(^|[/[:space:]"=])\.env([./[:space:]"=;]|$)|BEGIN (RSA|EC|OPENSSH|PGP|PRIVATE) KEY|/Users/|nexus\.db|nexus_dev\.db|\.sqlite|\.pem|\.key|\.crt|\.agekey'
+          for IMG in "$BACKEND_IMG" "$FRONTEND_IMG" "$BACKUP_IMG"; do
+            echo "Checking layer history and filesystem hygiene for $IMG"
+            if docker history --no-trunc "$IMG" | grep -iE "$HYGIENE_RE"; then
+              echo "ERROR: sensitive artifact or secret pattern found in layer history of $IMG"
+              exit 1
+            fi
+            docker run --rm --entrypoint sh "$IMG" -c '
+              set -eu
+              for d in /app /data /backups /etc/nginx /usr/share/nginx/html /etc/nexus-backup; do
+                [ -e "$d" ] || continue
+                hits=$(find "$d" \( -name ".env" -o -name ".env.*" -o -name "*.db" -o -name "*.sqlite" -o -name "*.sqlite3" -o -name "*.pem" -o -name "*.key" -o -name "*.crt" -o -name "*.agekey" -o -name "*.secret" \) 2>/dev/null || true)
+                if [ -n "$hits" ]; then
+                  echo "ERROR: sensitive file(s) found inside container $d: $hits"
+                  exit 1
+                fi
+              done
+              for p in /app/backend/app /usr/share/nginx/html /app/nexus_backup.py; do
+                [ -e "$p" ] || continue
+                if grep -rn "/Users/" "$p" 2>/dev/null; then
+                  echo "ERROR: local path reference leaked into $p"
+                  exit 1
+                fi
+              done
+              test ! -e /app/backend/data/nexus.db
+              test ! -e /app/backend/data/nexus_dev.db
+              test ! -e /app/backend/.env
+              test ! -e /app/.env
+            '
+          done
 
       - name: Scan backend image with Trivy (CRITICAL & fixable HIGH gate)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
