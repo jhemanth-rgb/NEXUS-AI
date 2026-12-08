@@ -23,14 +23,15 @@ RUN grep -vE '^(pytest|httpx)([=<>!~]|$)' /tmp/requirements.txt > /tmp/requireme
 # Non-root application identity + writable persistent directories for SQLite & backups
 RUN groupadd --gid 10001 nexus \
     && useradd --uid 10001 --gid 10001 --create-home --shell /usr/sbin/nologin nexus \
-    && mkdir -p /data/db /data/backups \
+    && mkdir -p /data/db /data/backups /app/benchmark \
     && chown -R 10001:10001 /app /data
 
-# Copy strictly runtime backend code & sample_systems catalog (never tests, .venv, .env, or dev DB)
+# Copy strictly runtime backend code, sample_systems catalog, and read-only benchmark artifact (never tests, .venv, .env, or dev DB)
 COPY --chown=10001:10001 backend/app /app/backend/app
 COPY --chown=10001:10001 backend/docker-entrypoint.sh /app/backend/docker-entrypoint.sh
 COPY --chown=10001:10001 sample_systems /app/sample_systems
-RUN chmod 755 /app/backend/docker-entrypoint.sh
+COPY --chown=0:0 --chmod=0444 benchmark/results.json /app/benchmark/results.json
+RUN chown 0:0 /app/benchmark && chmod 0555 /app/benchmark && chmod 755 /app/backend/docker-entrypoint.sh
 
 WORKDIR /app/backend
 USER 10001:10001

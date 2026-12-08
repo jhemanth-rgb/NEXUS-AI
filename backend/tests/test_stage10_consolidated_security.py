@@ -338,7 +338,7 @@ def test_complete_api_route_inventory_has_only_intended_public_routes() -> None:
                 continue
             route_deps[(method, path)] = dep_names
 
-    assert len(route_deps) == 34
+    assert len(route_deps) == 35
     auth_deps = {
         "get_current_user",
         "require_admin",

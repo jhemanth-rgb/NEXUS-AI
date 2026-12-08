@@ -11,8 +11,11 @@ import type {
   ApiIncidentsResponse,
   ApiIncidentStatusUpdateRequest,
   ApiLogoutResponse,
+  ApiMetricsEndpointStatus,
+  ApiPasswordUpdateResponse,
   ApiQuarantineRequest,
   ApiQuarantineResponse,
+  ApiReadinessResponse,
   ApiResilienceResponse,
   ApiRiskMatrixResponse,
   ApiSeverity,
@@ -21,6 +24,12 @@ import type {
   ApiTelemetryEventRequest,
   ApiTimeRange,
   ApiTokenResponse,
+  ApiUserSummary,
+  ApiUsersListResponse,
+  ApiAdminResetPasswordRequest,
+  ApiAdminUpdateUserRequest,
+  ApiChangePasswordRequest,
+  ApiCreateUserRequest,
   ApiValidationResponse,
   ApiWhatIfActiveResponse,
   ApiWhatIfClearResponse,
@@ -28,6 +37,8 @@ import type {
   ApiWhatIfScenariosResponse,
   ApiWhatIfSimulationResponse,
   ApiWorkspaceArchitectureResponse,
+  ApiWorkspaceMembershipAssignRequest,
+  ApiWorkspaceMembershipResponse,
   ApiWorkspaceOverviewResponse,
   ApiWorkspacesListResponse,
 } from '../types/architectureApi'
@@ -222,10 +233,151 @@ export function fetchCurrentUser(signal?: AbortSignal): Promise<ApiAuthenticated
   return requestJson<ApiAuthenticatedUser>('/api/v1/auth/me', { method: 'GET' }, signal)
 }
 
+export function changeOwnPassword(
+  payload: ApiChangePasswordRequest,
+  signal?: AbortSignal,
+): Promise<ApiPasswordUpdateResponse> {
+  return requestJson<ApiPasswordUpdateResponse>(
+    '/api/v1/auth/change-password',
+    { method: 'POST', body: JSON.stringify(payload) },
+    signal,
+  )
+}
+
+export function fetchAdminUsers(signal?: AbortSignal): Promise<ApiUsersListResponse> {
+  return requestJson<ApiUsersListResponse>('/api/v1/auth/users', { method: 'GET' }, signal)
+}
+
+export function createAdminUser(
+  payload: ApiCreateUserRequest,
+  signal?: AbortSignal,
+): Promise<ApiUserSummary> {
+  return requestJson<ApiUserSummary>(
+    '/api/v1/auth/users',
+    { method: 'POST', body: JSON.stringify(payload) },
+    signal,
+  )
+}
+
+export function updateAdminUser(
+  userId: string,
+  payload: ApiAdminUpdateUserRequest,
+  signal?: AbortSignal,
+): Promise<ApiUserSummary> {
+  return requestJson<ApiUserSummary>(
+    `/api/v1/auth/users/${encodeURIComponent(userId)}`,
+    { method: 'PATCH', body: JSON.stringify(payload) },
+    signal,
+  )
+}
+
+export function resetAdminUserPassword(
+  userId: string,
+  payload: ApiAdminResetPasswordRequest,
+  signal?: AbortSignal,
+): Promise<ApiPasswordUpdateResponse> {
+  return requestJson<ApiPasswordUpdateResponse>(
+    `/api/v1/auth/users/${encodeURIComponent(userId)}/reset-password`,
+    { method: 'POST', body: JSON.stringify(payload) },
+    signal,
+  )
+}
+
+export function assignWorkspaceMembership(
+  workspaceId: string,
+  userId: string,
+  payload: ApiWorkspaceMembershipAssignRequest,
+  signal?: AbortSignal,
+): Promise<ApiWorkspaceMembershipResponse> {
+  return requestJson<ApiWorkspaceMembershipResponse>(
+    `/api/v1/auth/workspaces/${encodeURIComponent(workspaceId)}/members/${encodeURIComponent(userId)}`,
+    { method: 'PUT', body: JSON.stringify(payload) },
+    signal,
+  )
+}
+
+export function revokeWorkspaceMembership(
+  workspaceId: string,
+  userId: string,
+  signal?: AbortSignal,
+): Promise<{ removed: boolean }> {
+  return requestJson<{ removed: boolean }>(
+    `/api/v1/auth/workspaces/${encodeURIComponent(workspaceId)}/members/${encodeURIComponent(userId)}`,
+    { method: 'DELETE' },
+    signal,
+  )
+}
+
 // --- Phase 1 Endpoints ---
 
 export function fetchHealth(signal?: AbortSignal): Promise<ApiHealthResponse> {
   return requestJson<ApiHealthResponse>('/api/v1/health', { method: 'GET' }, signal)
+}
+
+export async function fetchReadiness(signal?: AbortSignal): Promise<ApiReadinessResponse> {
+  const controller = new AbortController()
+  const timeoutId = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+  const forwardAbort = () => controller.abort()
+  if (signal) {
+    if (signal.aborted) controller.abort()
+    else signal.addEventListener('abort', forwardAbort, { once: true })
+  }
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/v1/health/ready`, {
+      method: 'GET',
+      signal: controller.signal,
+    })
+    const payload = (await res.json().catch(() => null)) as ApiReadinessResponse | null
+    if (
+      payload &&
+      typeof payload === 'object' &&
+      'database' in payload &&
+      'redis' in payload
+    ) {
+      return payload
+    }
+    throw new NexusApiError(
+      'Backend readiness endpoint returned an unexpected payload.',
+      res.status,
+      false,
+    )
+  } catch (err) {
+    if (err instanceof NexusApiError) throw err
+    throw new NexusApiError(
+      `Unable to reach readiness endpoint at ${API_BASE_URL}/api/v1/health/ready.`,
+      null,
+      true,
+    )
+  } finally {
+    window.clearTimeout(timeoutId)
+    signal?.removeEventListener('abort', forwardAbort)
+  }
+}
+
+export async function fetchMetricsEndpointStatus(
+  signal?: AbortSignal,
+): Promise<ApiMetricsEndpointStatus> {
+  const controller = new AbortController()
+  const timeoutId = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+  const forwardAbort = () => controller.abort()
+  if (signal) {
+    if (signal.aborted) controller.abort()
+    else signal.addEventListener('abort', forwardAbort, { once: true })
+  }
+  try {
+    const res = await fetch(`${API_BASE_URL}/metrics`, {
+      method: 'GET',
+      signal: controller.signal,
+    })
+    if (res.ok) return 'active'
+    if (res.status === 404) return 'disabled'
+    return 'unavailable'
+  } catch {
+    return 'unavailable'
+  } finally {
+    window.clearTimeout(timeoutId)
+    signal?.removeEventListener('abort', forwardAbort)
+  }
 }
 
 export function fetchSampleArchitecture(
@@ -471,6 +623,18 @@ export function runWhatIfSimulation(
   return requestJson<ApiWhatIfSimulationResponse>(
     `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/whatif/run`,
     { method: 'POST', body: JSON.stringify(payload) },
+    signal,
+  )
+}
+
+import type { ApiResearchBenchmarksResponse } from '../types/researchApi'
+
+export function fetchResearchBenchmarks(
+  signal?: AbortSignal,
+): Promise<ApiResearchBenchmarksResponse> {
+  return requestJson<ApiResearchBenchmarksResponse>(
+    '/api/v1/research/benchmarks',
+    { method: 'GET' },
     signal,
   )
 }

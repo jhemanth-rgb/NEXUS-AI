@@ -25,13 +25,14 @@ export const NAV_ITEMS: NavItem[] = [
     id: 'topology',
     label: 'Agent Topology',
     path: '/topology',
+    badge: 'LIVE',
     description: 'Deep graph explorer for multi-agent trust boundaries and lateral movement paths.',
   },
   {
     id: 'whatif',
     label: 'WhatIf Simulation',
     path: '/whatif',
-    badge: 'LAB',
+    badge: 'LIVE',
     description: 'Counterfactual blast-radius simulation across agent tools and memory pipelines.',
   },
   {
@@ -45,18 +46,21 @@ export const NAV_ITEMS: NavItem[] = [
     id: 'adversarial',
     label: 'Adversarial Testing',
     path: '/adversarial',
+    badge: 'LIVE',
     description: 'Automated red-team probe suites for prompt injection and tool privilege escalation.',
   },
   {
     id: 'risk-intelligence',
     label: 'Risk Intelligence',
     path: '/risk-intelligence',
+    badge: 'LIVE',
     description: 'Quantitative risk matrices, vulnerability scoring, and control posture benchmarks.',
   },
   {
     id: 'research-lab',
     label: 'Research Lab',
     path: '/research-lab',
+    badge: 'LIVE',
     description: 'Experimental graph resilience algorithms and synthetic benchmark topologies.',
   },
   {
@@ -70,7 +74,8 @@ export const NAV_ITEMS: NavItem[] = [
     id: 'settings',
     label: 'Settings',
     path: '/settings',
-    description: 'Workspace telemetry connectors, policy thresholds, and alert routing.',
+    badge: 'LIVE',
+    description: 'Operator account security, RBAC user/workspace administration, and dependency health.',
   },
 ]
 

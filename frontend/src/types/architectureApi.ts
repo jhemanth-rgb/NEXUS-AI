@@ -548,3 +548,67 @@ export interface ApiLogoutResponse {
   logged_out: boolean
   message: string
 }
+
+export interface ApiReadinessResponse {
+  status: 'ready' | 'unready'
+  database: 'ok' | 'unavailable' | 'schema_incompatible'
+  schema_version: number | null
+  rate_limit_backend: string
+  redis: 'ok' | 'unavailable' | 'not_configured'
+  detail: string | null
+}
+
+export interface ApiUserSummary {
+  id: string
+  email: string
+  display_name: string
+  role: ApiUserRole
+  is_active: boolean
+  workspace_roles: Record<string, ApiWorkspaceMembershipRole>
+  created_at: string
+}
+
+export interface ApiUsersListResponse {
+  users: ApiUserSummary[]
+}
+
+export interface ApiCreateUserRequest {
+  email: string
+  display_name: string
+  password: string
+  role: ApiUserRole
+}
+
+export interface ApiAdminUpdateUserRequest {
+  is_active?: boolean
+  role?: ApiUserRole
+}
+
+export interface ApiAdminResetPasswordRequest {
+  new_password: string
+}
+
+export interface ApiChangePasswordRequest {
+  current_password: string
+  new_password: string
+}
+
+export interface ApiPasswordUpdateResponse {
+  updated: boolean
+  sessions_revoked: number
+  message: string
+}
+
+export interface ApiWorkspaceMembershipAssignRequest {
+  role: ApiWorkspaceMembershipRole
+}
+
+export interface ApiWorkspaceMembershipResponse {
+  workspace_id: string
+  user_id: string
+  role: ApiWorkspaceMembershipRole
+  assigned_by: string
+  created_at: string
+}
+
+export type ApiMetricsEndpointStatus = 'active' | 'disabled' | 'unavailable'

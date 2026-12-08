@@ -303,6 +303,9 @@ export function OverviewCommandCenter({
           >
             <AgentTopologyPanel
               architectureName={overview?.name ?? architecture?.name ?? null}
+              workspaceName={overview?.name ?? workspaceId}
+              rawEdges={architecture?.edges ?? []}
+              relatedIncidents={overview?.incidents.incidents ?? []}
               trustZones={mappedTopology.trustZones}
               nodesData={mappedTopology.nodes}
               edgesSpec={mappedTopology.edges}

@@ -25,17 +25,27 @@ const KIND_ICONS: Record<AgentNodeKind, typeof Bot> = {
 
 export function AgentNode({ data, selected }: NodeProps<Node<TopologyNodeData>>) {
   const Icon = KIND_ICONS[data.kind] ?? Network
-  const isSuspicious = data.status === 'SUSPICIOUS'
-  const isQuarantined = data.status === 'QUARANTINED' || data.isQuarantined
-  const isElevated = data.status === 'ELEVATED'
+  const simRole = data.simulationRole
+  const isSuspicious = data.status === 'SUSPICIOUS' || simRole === 'target'
+  const isQuarantined =
+    data.status === 'QUARANTINED' || data.isQuarantined || simRole === 'contained'
+  const isElevated = data.status === 'ELEVATED' || simRole === 'cascade'
+  const isPreviewTarget = simRole === 'preview-target'
+  const isUnaffected = simRole === 'unaffected'
 
   const frameStyle = isQuarantined
-    ? 'border-[#F59E0B] bg-[#191426]/95 shadow-[0_0_20px_rgba(245,158,11,0.35)]'
-    : isSuspicious
-      ? 'border-[#FF4D6A] bg-[#1B0D1D]/95 shadow-[0_0_22px_rgba(255,77,106,0.38)]'
-      : isElevated
-        ? 'border-[#8B5CF6] bg-[#131633]/95 shadow-[0_0_18px_rgba(139,92,246,0.3)]'
-        : 'border-[#22E4FF]/55 bg-[#0C152E]/95 shadow-[0_0_18px_rgba(34,228,255,0.18)]'
+    ? 'border-[#10B981] bg-[#081F1A]/95 shadow-[0_0_20px_rgba(16,185,129,0.32)]'
+    : simRole === 'target'
+      ? 'border-[#FF4D6A] bg-[#240B1B]/95 shadow-[0_0_26px_rgba(255,77,106,0.52)]'
+      : simRole === 'cascade'
+        ? 'border-[#C026D3] bg-[#1A0D2B]/95 shadow-[0_0_22px_rgba(192,38,211,0.4)]'
+        : isPreviewTarget
+          ? 'border-[#22E4FF] bg-[#0F1B3D]/95 shadow-[0_0_22px_rgba(34,228,255,0.4)]'
+          : isSuspicious
+            ? 'border-[#FF4D6A] bg-[#1B0D1D]/95 shadow-[0_0_22px_rgba(255,77,106,0.38)]'
+            : isElevated
+              ? 'border-[#8B5CF6] bg-[#131633]/95 shadow-[0_0_18px_rgba(139,92,246,0.3)]'
+              : 'border-[#22E4FF]/55 bg-[#0C152E]/95 shadow-[0_0_18px_rgba(34,228,255,0.18)]'
 
   const selectedRing =
     selected || data.isSelected
@@ -43,22 +53,35 @@ export function AgentNode({ data, selected }: NodeProps<Node<TopologyNodeData>>)
       : ''
 
   const dotColor = isQuarantined
-    ? 'bg-[#F59E0B]'
-    : isSuspicious
+    ? 'bg-[#10B981]'
+    : simRole === 'target' || isSuspicious
       ? 'bg-[#FF4D6A] animate-pulse'
-      : isElevated
-        ? 'bg-[#8B5CF6]'
-        : 'bg-[#22E4FF]'
+      : simRole === 'cascade' || isElevated
+        ? 'bg-[#C026D3]'
+        : isPreviewTarget
+          ? 'bg-[#22E4FF] animate-pulse'
+          : 'bg-[#22E4FF]'
 
-  const statusLabel = isQuarantined
-    ? 'QUARANTINED'
-    : data.criticalityIndicator
-      ? data.criticalityIndicator.toUpperCase()
-      : 'LOADED'
+  const statusLabel =
+    simRole === 'target'
+      ? `SIM TARGET · H${data.simulationHop ?? 0}`
+      : simRole === 'cascade'
+        ? `CASCADE H${data.simulationHop ?? 1} · ${data.simulationScore ?? 0}%`
+        : simRole === 'contained'
+          ? 'CONTAINED'
+          : simRole === 'preview-target'
+            ? 'SELECTED TARGET'
+            : isQuarantined
+              ? 'QUARANTINED'
+              : data.criticalityIndicator
+                ? data.criticalityIndicator.toUpperCase()
+                : 'LOADED'
 
   return (
     <div
-      className={`relative w-[198px] rounded-md border px-3 py-2.5 transition-all backdrop-blur-md ${frameStyle} ${selectedRing}`}
+      className={`relative w-[198px] rounded-md border px-3 py-2.5 transition-all backdrop-blur-md ${frameStyle} ${selectedRing} ${
+        isUnaffected ? 'opacity-55 hover:opacity-90' : ''
+      }`}
     >
       <Handle
         type="target"

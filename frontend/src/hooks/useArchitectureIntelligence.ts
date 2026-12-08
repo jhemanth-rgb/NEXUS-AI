@@ -28,9 +28,11 @@ import type {
   ApiAuthenticatedUser,
   ApiHealthResponse,
   ApiIncidentStatusUpdateRequest,
+  ApiShadowLeakScanResponse,
   ApiSimulationScenarioSpec,
   ApiTelemetryEventRequest,
   ApiTimeRange,
+  ApiWhatIfSimulationResponse,
   ApiWorkspaceOverviewResponse,
   ApiWorkspaceSummaryItem,
 } from '../types/architectureApi'
@@ -50,6 +52,7 @@ export function useArchitectureIntelligence(initialWorkspaceId = 'ws-enterprise-
   const [authStatus, setAuthStatus] = useState<AuthStatus>('checking')
   const [currentUser, setCurrentUser] = useState<ApiAuthenticatedUser | null>(null)
   const [authError, setAuthError] = useState<string | null>(null)
+  const [authNotice, setAuthNotice] = useState<string | null>(null)
   const [isAuthenticating, setIsAuthenticating] = useState(false)
 
   const [connectionStatus, setConnectionStatus] =
@@ -87,13 +90,14 @@ export function useArchitectureIntelligence(initialWorkspaceId = 'ws-enterprise-
   const clearCachedWorkspaceState = useCallback(() => {
     setHealth(null)
     setWorkspaces([])
+    setWorkspaceId(initialWorkspaceId)
     setArchitecture(null)
     setOverview(null)
     setSavedAnalysis(null)
     setScenarios([])
     setSelectedScenarioId(null)
     setLastAnalysisTimestamp(null)
-  }, [])
+  }, [initialWorkspaceId])
 
   const handleApiError = useCallback((err: unknown, fallbackTitle: string) => {
     const apiErr =
@@ -270,7 +274,7 @@ export function useArchitectureIntelligence(initialWorkspaceId = 'ws-enterprise-
   }, [isAnalyzing, workspaceId, timeRange, loadWorkspaceBundle, handleApiError])
 
   const toggleNodeQuarantine = useCallback(
-    async (nodeId: string, currentlyIsolated: boolean) => {
+    async (nodeId: string, currentlyIsolated: boolean): Promise<boolean> => {
       setMutatingNodeId(nodeId)
       try {
         const res = await setNodeQuarantine(workspaceId, nodeId, {
@@ -286,8 +290,10 @@ export function useArchitectureIntelligence(initialWorkspaceId = 'ws-enterprise-
           title: res.isolated ? 'Node Isolated' : 'Quarantine Released',
           message: `${nodeId} ${res.isolated ? 'quarantined' : 'restored'} in SQLite; resilience & risk recalculated (${res.resilience.overall_score}%).`,
         })
+        return true
       } catch (err) {
         handleApiError(err, 'Quarantine Action Failed')
+        return false
       } finally {
         setMutatingNodeId(null)
       }
@@ -296,7 +302,7 @@ export function useArchitectureIntelligence(initialWorkspaceId = 'ws-enterprise-
   )
 
   const saveDefensePolicy = useCallback(
-    async (layerId: string, policyNote: string) => {
+    async (layerId: string, policyNote: string): Promise<boolean> => {
       setUpdatingLayerId(layerId)
       try {
         const updated = await updateDefenseLayerPolicy(workspaceId, layerId, {
@@ -309,8 +315,10 @@ export function useArchitectureIntelligence(initialWorkspaceId = 'ws-enterprise-
           title: 'Defense Policy Saved',
           message: `Updated ${updated.name} policy note in SQLite.`,
         })
+        return true
       } catch (err) {
         handleApiError(err, 'Defense Layer Update Failed')
+        return false
       } finally {
         setUpdatingLayerId(null)
       }
@@ -322,7 +330,7 @@ export function useArchitectureIntelligence(initialWorkspaceId = 'ws-enterprise-
     async (
       incidentId: string,
       status: ApiIncidentStatusUpdateRequest['status'],
-    ) => {
+    ): Promise<boolean> => {
       setUpdatingIncidentId(incidentId)
       try {
         const updated = await updateIncidentStatus(workspaceId, incidentId, { status })
@@ -333,8 +341,10 @@ export function useArchitectureIntelligence(initialWorkspaceId = 'ws-enterprise-
           title: 'Incident Updated',
           message: `${updated.id} transitioned to ${updated.status}.`,
         })
+        return true
       } catch (err) {
         handleApiError(err, 'Incident Update Failed')
+        return false
       } finally {
         setUpdatingIncidentId(null)
       }
@@ -342,8 +352,8 @@ export function useArchitectureIntelligence(initialWorkspaceId = 'ws-enterprise-
     [workspaceId, timeRange, loadWorkspaceBundle, handleApiError],
   )
 
-  const triggerShadowLeakScan = useCallback(async () => {
-    if (isScanningShadowLeak) return
+  const triggerShadowLeakScan = useCallback(async (): Promise<ApiShadowLeakScanResponse | null> => {
+    if (isScanningShadowLeak) return null
     setIsScanningShadowLeak(true)
     try {
       const scan = await runShadowLeakScan(workspaceId)
@@ -354,16 +364,21 @@ export function useArchitectureIntelligence(initialWorkspaceId = 'ws-enterprise-
         title: 'ShadowLeak Scan Complete',
         message: `Scanned ${scan.vectors.length} sensitive channels (${scan.flagged_count} flagged, ${scan.overall_exposure_percent}% overall exposure).`,
       })
+      return scan
     } catch (err) {
       handleApiError(err, 'ShadowLeak Scan Failed')
+      return null
     } finally {
       setIsScanningShadowLeak(false)
     }
   }, [isScanningShadowLeak, workspaceId, timeRange, loadWorkspaceBundle, handleApiError])
 
   const executeWhatIf = useCallback(
-    async (scenarioId?: string, targetNodeId?: string) => {
-      if (isRunningWhatIf) return
+    async (
+      scenarioId?: string,
+      targetNodeId?: string,
+    ): Promise<ApiWhatIfSimulationResponse | null> => {
+      if (isRunningWhatIf) return null
       setIsRunningWhatIf(true)
       try {
         const sim = await runWhatIfSimulation(workspaceId, {
@@ -377,8 +392,10 @@ export function useArchitectureIntelligence(initialWorkspaceId = 'ws-enterprise-
           title: 'WhatIf Simulation Applied (SIMULATED)',
           message: `${sim.scenario.code}: Resilience delta ${sim.delta.resilience_delta >= 0 ? '+' : ''}${sim.delta.resilience_delta}%, Privacy delta ${sim.delta.privacy_exposure_delta >= 0 ? '+' : ''}${sim.delta.privacy_exposure_delta}%.`,
         })
+        return sim
       } catch (err) {
         handleApiError(err, 'WhatIf Simulation Failed')
+        return null
       } finally {
         setIsRunningWhatIf(false)
       }
@@ -412,7 +429,7 @@ export function useArchitectureIntelligence(initialWorkspaceId = 'ws-enterprise-
   }, [workspaceId, timeRange, loadWorkspaceBundle, handleApiError])
 
   const submitTelemetryEvent = useCallback(
-    async (payload: ApiTelemetryEventRequest) => {
+    async (payload: ApiTelemetryEventRequest): Promise<boolean> => {
       setIsRecordingTelemetry(true)
       try {
         const created = await recordTelemetryEvent(workspaceId, payload)
@@ -423,8 +440,10 @@ export function useArchitectureIntelligence(initialWorkspaceId = 'ws-enterprise-
           title: 'Telemetry Event Recorded (OBSERVED)',
           message: `Recorded ${created.category} (${created.blocked ? 'BLOCKED' : 'UNBLOCKED'}) as event #${created.event_id}.`,
         })
+        return true
       } catch (err) {
         handleApiError(err, 'Telemetry Ingestion Failed')
+        return false
       } finally {
         setIsRecordingTelemetry(false)
       }
@@ -440,10 +459,12 @@ export function useArchitectureIntelligence(initialWorkspaceId = 'ws-enterprise-
     async (email: string, password: string) => {
       setIsAuthenticating(true)
       setAuthError(null)
+      setAuthNotice(null)
       try {
         const tokenRes = await loginUser(email, password)
         setCurrentUser(tokenRes.user)
         setAuthStatus('authenticated')
+        setWorkspaceId(initialWorkspaceId)
         setNotification(null)
         await loadWorkspaceBundle(initialWorkspaceId, timeRange)
       } catch (err) {
@@ -462,20 +483,37 @@ export function useArchitectureIntelligence(initialWorkspaceId = 'ws-enterprise-
     [initialWorkspaceId, timeRange, loadWorkspaceBundle],
   )
 
-  const signOut = useCallback(async () => {
-    loadAbortRef.current?.abort()
+  const signOut = useCallback(
+    async (noticeReason?: string, skipServerLogout = false) => {
+      loadAbortRef.current?.abort()
+      try {
+        if (skipServerLogout) {
+          clearStoredAccessToken()
+        } else {
+          await logoutUser()
+        }
+      } catch {
+        clearStoredAccessToken()
+      } finally {
+        clearCachedWorkspaceState()
+        setCurrentUser(null)
+        setAuthStatus('unauthenticated')
+        setAuthError(null)
+        setAuthNotice(noticeReason ?? null)
+        setNotification(null)
+      }
+    },
+    [clearCachedWorkspaceState],
+  )
+
+  const refreshCurrentUser = useCallback(async () => {
     try {
-      await logoutUser()
-    } catch {
-      clearStoredAccessToken()
-    } finally {
-      clearCachedWorkspaceState()
-      setCurrentUser(null)
-      setAuthStatus('unauthenticated')
-      setAuthError(null)
-      setNotification(null)
+      const user = await fetchCurrentUser()
+      setCurrentUser(user)
+    } catch (err) {
+      handleApiError(err, 'Session Refresh Failed')
     }
-  }, [clearCachedWorkspaceState])
+  }, [handleApiError])
 
   useEffect(() => {
     return onAuthExpired((reason) => {
@@ -483,6 +521,7 @@ export function useArchitectureIntelligence(initialWorkspaceId = 'ws-enterprise-
       clearCachedWorkspaceState()
       setCurrentUser(null)
       setAuthStatus('unauthenticated')
+      setAuthNotice(null)
       setAuthError(reason || 'Your session expired. Please sign in again.')
       setNotification(null)
     })
@@ -530,10 +569,12 @@ export function useArchitectureIntelligence(initialWorkspaceId = 'ws-enterprise-
     authStatus,
     currentUser,
     authError,
+    authNotice,
     isAuthenticating,
     canWriteWorkspace,
     signIn,
     signOut,
+    refreshCurrentUser,
     connectionStatus,
     health,
     workspaces,

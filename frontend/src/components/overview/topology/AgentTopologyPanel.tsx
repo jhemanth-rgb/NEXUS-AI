@@ -13,6 +13,10 @@ import {
 import '@xyflow/react/dist/style.css'
 import { AlertCircle, RefreshCw, Sparkles } from 'lucide-react'
 import { useEffect, useMemo, useRef, type RefObject } from 'react'
+import type {
+  ApiArchitectureEdge,
+  ApiIncidentItemResponse,
+} from '../../../types/architectureApi'
 import type { BackendConnectionStatus } from '../../../hooks/useArchitectureIntelligence'
 import type {
   TopologyEdgeSpec,
@@ -44,6 +48,16 @@ interface AgentTopologyPanelProps {
   onToggleQuarantine: (nodeId: string, currentlyIsolated: boolean) => void
   onRefresh: () => void
   onAnalyze: () => void
+  canvasHeightClassName?: string
+  subtitleOverride?: string
+  badgeOverride?: string
+  workspaceName?: string
+  workspaceEnvironment?: string
+  rawEdges?: ApiArchitectureEdge[]
+  relatedIncidents?: ApiIncidentItemResponse[]
+  emptyFilterMessage?: string | null
+  onResetFilters?: () => void
+  readOnlyMode?: boolean
 }
 
 const NODE_TYPES: NodeTypes = {
@@ -105,6 +119,16 @@ export function AgentTopologyPanel({
   onToggleQuarantine,
   onRefresh,
   onAnalyze,
+  canvasHeightClassName = 'h-[470px] xl:h-[515px]',
+  subtitleOverride,
+  badgeOverride,
+  workspaceName,
+  workspaceEnvironment,
+  rawEdges,
+  relatedIncidents,
+  emptyFilterMessage = null,
+  onResetFilters,
+  readOnlyMode = false,
 }: AgentTopologyPanelProps) {
   const normalizedQuery = searchQuery.trim().toLowerCase()
   const canvasContainerRef = useRef<HTMLDivElement | null>(null)
@@ -184,21 +208,24 @@ export function AgentTopologyPanel({
     return nodesData.find((n) => n.data.id === selectedNodeId)?.data ?? null
   }, [nodesData, selectedNodeId])
 
-  const badgeText = isAnalyzed
-    ? 'COMPUTED'
-    : connectionStatus === 'connected'
-      ? 'BACKEND SCHEMA'
-      : connectionStatus === 'checking'
-        ? 'LOADING'
-        : 'OFFLINE'
+  const badgeText =
+    badgeOverride ??
+    (isAnalyzed
+      ? 'COMPUTED'
+      : connectionStatus === 'connected'
+        ? 'BACKEND SCHEMA'
+        : connectionStatus === 'checking'
+          ? 'LOADING'
+          : 'OFFLINE')
 
   return (
     <CyberPanel
       title="Agent Topology Mesh"
       subtitle={
-        architectureName
+        subtitleOverride ??
+        (architectureName
           ? `${architectureName} · select any node to inspect dependencies & permissions`
-          : 'Live architecture topology from FastAPI /api/v1/architectures/sample'
+          : 'Live architecture topology from FastAPI /api/v1/architectures/sample')
       }
       badge={badgeText}
       accent={connectionStatus === 'disconnected' ? 'critical' : 'blue'}
@@ -227,48 +254,75 @@ export function AgentTopologyPanel({
         </div>
       }
     >
-      <div className="nexus-reactflow flex h-[470px] xl:h-[515px] w-full flex-1 overflow-hidden bg-[#040814]">
+      <div
+        className={`nexus-reactflow flex ${canvasHeightClassName} w-full grow overflow-hidden bg-[#040814]`}
+      >
         {nodesData.length === 0 ? (
-          <div className="flex h-full w-full flex-col items-center justify-center gap-3 p-6 text-center">
-            <AlertCircle
-              className={`h-8 w-8 ${
-                connectionStatus === 'disconnected'
-                  ? 'text-[#FF4D6A]'
-                  : 'text-[#22E4FF] animate-pulse'
-              }`}
-            />
-            <div className="max-w-md space-y-1">
-              <div className="font-display text-sm font-bold text-[#EAF0FF] uppercase">
-                {connectionStatus === 'disconnected'
-                  ? 'Backend Topology Unavailable'
-                  : 'Fetching Architecture Topology...'}
+          emptyFilterMessage && connectionStatus !== 'disconnected' ? (
+            <div className="flex h-full w-full flex-col items-center justify-center gap-3 p-6 text-center">
+              <AlertCircle className="h-8 w-8 text-[#22E4FF]" />
+              <div className="max-w-md space-y-1">
+                <div className="font-display text-sm font-bold text-[#EAF0FF] uppercase">
+                  No Matching Components
+                </div>
+                <p className="text-xs text-[#AAB6D6]">{emptyFilterMessage}</p>
               </div>
-              <p className="text-xs text-[#AAB6D6]">
-                {errorMessage ||
-                  'Connecting to FastAPI backend to retrieve sample architecture nodes and edges.'}
-              </p>
+              {onResetFilters && (
+                <button
+                  type="button"
+                  onClick={onResetFilters}
+                  className="inline-flex items-center gap-1.5 rounded border border-[#22E4FF]/60 bg-[#22E4FF]/15 px-3 py-1.5 font-display text-[11px] font-semibold tracking-[0.08em] text-[#22E4FF] uppercase hover:bg-[#22E4FF]/25"
+                >
+                  Reset Filters
+                </button>
+              )}
             </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={onRefresh}
-                className="inline-flex items-center gap-1.5 rounded border border-[#22E4FF]/60 bg-[#22E4FF]/15 px-3 py-1.5 font-display text-[11px] font-semibold tracking-[0.08em] text-[#22E4FF] uppercase hover:bg-[#22E4FF]/25"
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-                Retry Backend Connection
-              </button>
-              <button
-                type="button"
-                disabled={!canWriteWorkspace}
-                title={!canWriteWorkspace ? 'Read-only VIEWER role cannot trigger workspace analysis' : undefined}
-                onClick={onAnalyze}
-                className="inline-flex items-center gap-1.5 rounded border border-[#8B5CF6]/60 bg-[#8B5CF6]/15 px-3 py-1.5 font-display text-[11px] font-semibold tracking-[0.08em] text-[#C4B5FD] uppercase hover:bg-[#8B5CF6]/25 disabled:cursor-not-allowed disabled:opacity-45"
-              >
-                <Sparkles className="h-3.5 w-3.5" />
-                Analyze Architecture
-              </button>
+          ) : (
+            <div className="flex h-full w-full flex-col items-center justify-center gap-3 p-6 text-center">
+              <AlertCircle
+                className={`h-8 w-8 ${
+                  connectionStatus === 'disconnected'
+                    ? 'text-[#FF4D6A]'
+                    : 'text-[#22E4FF] animate-pulse'
+                }`}
+              />
+              <div className="max-w-md space-y-1">
+                <div className="font-display text-sm font-bold text-[#EAF0FF] uppercase">
+                  {connectionStatus === 'disconnected'
+                    ? 'Backend Topology Unavailable'
+                    : 'Fetching Architecture Topology...'}
+                </div>
+                <p className="text-xs text-[#AAB6D6]">
+                  {errorMessage ||
+                    'Connecting to FastAPI backend to retrieve sample architecture nodes and edges.'}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={onRefresh}
+                  className="inline-flex items-center gap-1.5 rounded border border-[#22E4FF]/60 bg-[#22E4FF]/15 px-3 py-1.5 font-display text-[11px] font-semibold tracking-[0.08em] text-[#22E4FF] uppercase hover:bg-[#22E4FF]/25"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  Retry Backend Connection
+                </button>
+                <button
+                  type="button"
+                  disabled={!canWriteWorkspace}
+                  title={
+                    !canWriteWorkspace
+                      ? 'Read-only VIEWER role cannot trigger workspace analysis'
+                      : undefined
+                  }
+                  onClick={onAnalyze}
+                  className="inline-flex items-center gap-1.5 rounded border border-[#8B5CF6]/60 bg-[#8B5CF6]/15 px-3 py-1.5 font-display text-[11px] font-semibold tracking-[0.08em] text-[#C4B5FD] uppercase hover:bg-[#8B5CF6]/25 disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  Analyze Architecture
+                </button>
+              </div>
             </div>
-          </div>
+          )
         ) : (
           <>
             <div ref={canvasContainerRef} className="relative h-full min-w-0 flex-1">
@@ -311,6 +365,11 @@ export function AgentTopologyPanel({
               isMutating={selectedNode ? mutatingNodeId === selectedNode.id : false}
               onToggleQuarantine={onToggleQuarantine}
               onClose={() => onSelectNode(null)}
+              workspaceName={workspaceName}
+              workspaceEnvironment={workspaceEnvironment}
+              rawEdges={rawEdges}
+              relatedIncidents={relatedIncidents}
+              readOnlyMode={readOnlyMode}
             />
           </>
         )}

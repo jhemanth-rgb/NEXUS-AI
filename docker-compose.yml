@@ -31,6 +31,7 @@ services:
       NEXUS_BOOTSTRAP_ADMIN_PASSWORD: ${NEXUS_BOOTSTRAP_ADMIN_PASSWORD:-}
       NEXUS_BOOTSTRAP_ADMIN_NAME: ${NEXUS_BOOTSTRAP_ADMIN_NAME:-Platform Administrator}
       NEXUS_DB_PATH: /data/db/nexus.db
+      NEXUS_BENCHMARK_RESULTS_PATH: ${NEXUS_BENCHMARK_RESULTS_PATH:-/app/benchmark/results.json}
       NEXUS_RATE_LIMIT_ENABLED: ${NEXUS_RATE_LIMIT_ENABLED:-true}
       NEXUS_RATE_LIMIT_BACKEND: ${NEXUS_RATE_LIMIT_BACKEND:-sqlite}
       NEXUS_RATE_LIMIT_FAIL_CLOSED: ${NEXUS_RATE_LIMIT_FAIL_CLOSED:-true}
@@ -43,6 +44,7 @@ services:
     volumes:
       - nexus_db_data:/data/db
       - nexus_backups:/data/backups
+      - ./benchmark/results.json:/app/benchmark/results.json:ro
     expose:
       - "8000"
     networks:

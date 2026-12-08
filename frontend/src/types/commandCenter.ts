@@ -2,6 +2,7 @@ import type { SeverityLevel } from '../styles/tokens'
 import type {
   ApiCriticalityIndicator,
   ApiDataClassification,
+  ApiNodeType,
   ApiTrustLevel,
   DataProvenance,
 } from './architectureApi'
@@ -77,11 +78,19 @@ export type AgentNodeKind =
 
 export type TrustBoundaryId = 'control-plane' | 'agent-mesh' | 'data-egress'
 
+export type SimulationNodeRole =
+  | 'preview-target'
+  | 'target'
+  | 'cascade'
+  | 'contained'
+  | 'unaffected'
+
 export interface TopologyNodeData extends Record<string, unknown> {
   id: string
   label: string
   codeName: string
   kind: AgentNodeKind
+  rawType?: ApiNodeType
   trustLevel: ApiTrustLevel
   trustBoundary: TrustBoundaryId
   trustBoundaryLabel: string
@@ -99,6 +108,10 @@ export interface TopologyNodeData extends Record<string, unknown> {
   metadata: Record<string, unknown>
   isSelected?: boolean
   isQuarantined?: boolean
+  simulationRole?: SimulationNodeRole
+  simulationScore?: number | null
+  simulationHop?: number | null
+  simulationConsequence?: string | null
 }
 
 export interface TrustBoundaryData extends Record<string, unknown> {
@@ -116,6 +129,9 @@ export interface TopologyEdgeSpec {
   dataClassification: ApiDataClassification
   trustBoundaryCrossing: boolean
   pathType: 'normal' | 'suspicious'
+  isSimulatedPropagation?: boolean
+  isSimulatedChannel?: boolean
+  isDimmed?: boolean
 }
 
 export interface IncidentItem {

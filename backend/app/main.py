@@ -19,6 +19,7 @@ from app.api.v1.auth import router as auth_router
 from app.api.v1.health import router as health_router
 from app.api.v1.incidents import router as incidents_router
 from app.api.v1.posture import router as posture_router
+from app.api.v1.research import router as research_router
 from app.api.v1.shadowleak import router as shadowleak_router
 from app.api.v1.telemetry import router as telemetry_router
 from app.api.v1.whatif import router as whatif_router
@@ -443,6 +444,7 @@ def create_app() -> FastAPI:
     application.include_router(incidents_router, prefix=settings.api_v1_prefix)
     application.include_router(shadowleak_router, prefix=settings.api_v1_prefix)
     application.include_router(whatif_router, prefix=settings.api_v1_prefix)
+    application.include_router(research_router, prefix=settings.api_v1_prefix)
 
     @application.get("/metrics", include_in_schema=False)
     def get_internal_metrics() -> Response:

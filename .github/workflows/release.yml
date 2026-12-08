@@ -114,8 +114,9 @@ jobs:
       - name: Run frontend checks & production build
         run: |
           npm --prefix frontend ci
-          npm --prefix frontend exec tsc -- --noEmit
+          npm --prefix frontend run typecheck
           npm --prefix frontend run lint
+          npm --prefix frontend test
           npm --prefix frontend run build
 
       - name: Run dependency audits, SAST & Gitleaks secret audit

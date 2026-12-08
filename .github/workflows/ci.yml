@@ -175,10 +175,13 @@ jobs:
         run: npm --prefix frontend ci
 
       - name: Run TypeScript type check
-        run: npm --prefix frontend exec tsc -- --noEmit
+        run: npm --prefix frontend run typecheck
 
       - name: Run ESLint
         run: npm --prefix frontend run lint
+
+      - name: Run frontend unit tests
+        run: npm --prefix frontend test
 
       - name: Build production frontend bundle
         run: npm --prefix frontend run build

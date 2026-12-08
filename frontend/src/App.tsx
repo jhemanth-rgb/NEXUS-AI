@@ -10,6 +10,11 @@ const OverviewCommandCenter = lazy(() =>
     default: m.OverviewCommandCenter,
   })),
 )
+const TopologyPage = lazy(() =>
+  import('./pages/TopologyPage').then((m) => ({
+    default: m.TopologyPage,
+  })),
+)
 const ReportsPage = lazy(() =>
   import('./pages/ReportsPage').then((m) => ({
     default: m.ReportsPage,
@@ -20,9 +25,29 @@ const ShadowLeakPanel = lazy(() =>
     default: m.ShadowLeakPanel,
   })),
 )
-const WhatIfPanel = lazy(() =>
-  import('./components/overview/WhatIfPanel').then((m) => ({
-    default: m.WhatIfPanel,
+const WhatIfPage = lazy(() =>
+  import('./pages/WhatIfPage').then((m) => ({
+    default: m.WhatIfPage,
+  })),
+)
+const RiskIntelligencePage = lazy(() =>
+  import('./pages/RiskIntelligencePage').then((m) => ({
+    default: m.RiskIntelligencePage,
+  })),
+)
+const AdversarialTestingPage = lazy(() =>
+  import('./pages/AdversarialTestingPage').then((m) => ({
+    default: m.AdversarialTestingPage,
+  })),
+)
+const ResearchLabPage = lazy(() =>
+  import('./pages/ResearchLabPage').then((m) => ({
+    default: m.ResearchLabPage,
+  })),
+)
+const SettingsPage = lazy(() =>
+  import('./pages/SettingsPage').then((m) => ({
+    default: m.SettingsPage,
   })),
 )
 const ModulePlaceholderPage = lazy(() =>
@@ -39,11 +64,14 @@ function NexusAppContent() {
     authStatus,
     currentUser,
     authError,
+    authNotice,
     isAuthenticating,
     canWriteWorkspace,
     signIn,
     signOut,
+    refreshCurrentUser,
     connectionStatus,
+    health,
     workspaces,
     workspaceId,
     timeRange,
@@ -103,6 +131,7 @@ function NexusAppContent() {
       <LoginScreen
         isAuthenticating={isAuthenticating}
         errorMessage={authError}
+        noticeMessage={authNotice}
         onLogin={signIn}
       />
     )
@@ -187,23 +216,116 @@ function NexusAppContent() {
                 errorMessage={errorMessage}
                 onRefreshWorkspace={refreshWorkspace}
                 onAnalyzeWorkspace={runAnalyzeWorkspace}
+                onToggleQuarantine={async (nodeId, isolated) => {
+                  await toggleNodeQuarantine(nodeId, isolated)
+                }}
+                onSaveDefensePolicy={async (layerId, policyNote) => {
+                  await saveDefensePolicy(layerId, policyNote)
+                }}
+                onUpdateIncidentStatus={async (incidentId, status) => {
+                  await transitionIncidentStatus(incidentId, status)
+                }}
+                onRunShadowLeakScan={async () => {
+                  await triggerShadowLeakScan()
+                }}
+                onSelectScenario={setSelectedScenarioId}
+                onRunSimulation={async () => {
+                  await executeWhatIf()
+                }}
+                onClearSimulation={resetWhatIf}
+                onRecordTelemetry={async (payload) => {
+                  await submitTelemetryEvent(payload)
+                }}
+              />
+            }
+          />
+          <Route
+            path="/topology"
+            element={
+              <TopologyPage
+                workspaceId={workspaceId}
+                workspaces={workspaces}
+                canWriteWorkspace={canWriteWorkspace}
+                searchQuery={searchQuery}
+                connectionStatus={connectionStatus}
+                architecture={architecture}
+                overview={overview}
+                savedAnalysis={savedAnalysis}
+                isLoadingWorkspace={isLoadingWorkspace}
+                isAnalyzing={isAnalyzing}
+                mutatingNodeId={mutatingNodeId}
+                errorMessage={errorMessage}
+                onRefreshWorkspace={refreshWorkspace}
+                onAnalyzeWorkspace={runAnalyzeWorkspace}
+                onToggleQuarantine={async (nodeId, isolated) => {
+                  await toggleNodeQuarantine(nodeId, isolated)
+                }}
+              />
+            }
+          />
+          <Route
+            path="/risk-intelligence"
+            element={
+              <RiskIntelligencePage
+                workspaceId={workspaceId}
+                workspaces={workspaces}
+                canWriteWorkspace={canWriteWorkspace}
+                searchQuery={searchQuery}
+                connectionStatus={connectionStatus}
+                architecture={architecture}
+                overview={overview}
+                savedAnalysis={savedAnalysis}
+                isLoadingWorkspace={isLoadingWorkspace}
+                isRunningWhatIf={isRunningWhatIf}
+                mutatingNodeId={mutatingNodeId}
+                updatingLayerId={updatingLayerId}
+                updatingIncidentId={updatingIncidentId}
+                errorMessage={errorMessage}
+                onRefreshWorkspace={refreshWorkspace}
                 onToggleQuarantine={toggleNodeQuarantine}
                 onSaveDefensePolicy={saveDefensePolicy}
                 onUpdateIncidentStatus={transitionIncidentStatus}
+              />
+            }
+          />
+          <Route
+            path="/adversarial"
+            element={
+              <AdversarialTestingPage
+                workspaceId={workspaceId}
+                workspaces={workspaces}
+                timeRange={timeRange}
+                canWriteWorkspace={canWriteWorkspace}
+                connectionStatus={connectionStatus}
+                architecture={architecture}
+                overview={overview}
+                savedAnalysis={savedAnalysis}
+                scenarios={scenarios}
+                isLoadingWorkspace={isLoadingWorkspace}
+                isScanningShadowLeak={isScanningShadowLeak}
+                isRunningWhatIf={isRunningWhatIf}
+                isRecordingTelemetry={isRecordingTelemetry}
+                errorMessage={errorMessage}
+                onRefreshWorkspace={refreshWorkspace}
                 onRunShadowLeakScan={triggerShadowLeakScan}
-                onSelectScenario={setSelectedScenarioId}
                 onRunSimulation={executeWhatIf}
                 onClearSimulation={resetWhatIf}
                 onRecordTelemetry={submitTelemetryEvent}
               />
             }
           />
-        {NAV_ITEMS.filter(
+          <Route path="/research-lab" element={<ResearchLabPage />} />
+          {NAV_ITEMS.filter(
             (item) =>
               item.id !== 'overview' &&
+              item.id !== 'topology' &&
               item.id !== 'shadowleak' &&
               item.id !== 'whatif' &&
-              item.id !== 'reports',
+              item.id !== 'risk-intelligence' &&
+              item.id !== 'adversarial' &&
+              item.id !== 'research-lab' &&
+              item.id !== 'reports' &&
+              item.id !== 'settings',
           ).map((item) => (
             <Route
               key={item.id}
@@ -220,7 +342,9 @@ function NexusAppContent() {
                 isLoading={isLoadingWorkspace}
                 isScanningShadowLeak={isScanningShadowLeak}
                 canWriteWorkspace={canWriteWorkspace}
-                onRunShadowLeakScan={triggerShadowLeakScan}
+                onRunShadowLeakScan={async () => {
+                  await triggerShadowLeakScan()
+                }}
                 fullPage
               />
             }
@@ -228,17 +352,24 @@ function NexusAppContent() {
           <Route
             path="/whatif"
             element={
-              <WhatIfPanel
+              <WhatIfPage
+                workspaceId={workspaceId}
+                workspaces={workspaces}
+                canWriteWorkspace={canWriteWorkspace}
+                connectionStatus={connectionStatus}
+                architecture={architecture}
+                overview={overview}
+                savedAnalysis={savedAnalysis}
                 scenarios={scenarios}
                 selectedScenarioId={selectedScenarioId}
-                activeSimulation={overview?.active_simulation ?? null}
-                isLoading={isLoadingWorkspace}
+                isLoadingWorkspace={isLoadingWorkspace}
                 isRunningWhatIf={isRunningWhatIf}
-                canWriteWorkspace={canWriteWorkspace}
+                mutatingNodeId={mutatingNodeId}
+                errorMessage={errorMessage}
                 onSelectScenario={setSelectedScenarioId}
                 onRunSimulation={executeWhatIf}
                 onClearSimulation={resetWhatIf}
-                fullPage
+                onToggleQuarantine={toggleNodeQuarantine}
               />
             }
           />
@@ -254,6 +385,23 @@ function NexusAppContent() {
                 scenarios={scenarios}
                 isLoading={isLoadingWorkspace}
                 onRefreshWorkspace={refreshWorkspace}
+              />
+            }
+          />
+          <Route
+            path="/settings"
+            element={
+              <SettingsPage
+                currentUser={currentUser}
+                workspaceId={workspaceId}
+                workspaces={workspaces}
+                overview={overview}
+                health={health}
+                connectionStatus={connectionStatus}
+                lastAnalysisTimestamp={lastAnalysisTimestamp}
+                onRefreshWorkspace={refreshWorkspace}
+                onRefreshCurrentUser={refreshCurrentUser}
+                onSignOut={signOut}
               />
             }
           />

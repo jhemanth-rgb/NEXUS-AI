@@ -17,6 +17,7 @@ DEFAULT_SAMPLE_ARCHITECTURE: Final[Path] = (
     SAMPLE_SYSTEMS_DIR / "enterprise_copilot_mesh.json"
 )
 DEFAULT_DATABASE_PATH: Final[Path] = BACKEND_DIR / "data" / "nexus.db"
+DEFAULT_BENCHMARK_RESULTS_PATH: Final[Path] = PROJECT_ROOT / "benchmark" / "results.json"
 
 
 @dataclass(frozen=True)
@@ -335,6 +336,18 @@ class Settings:
         return DEFAULT_DATABASE_PATH
 
     @property
+    def benchmark_results_path(self) -> Path | None:
+        env_path = os.getenv("NEXUS_BENCHMARK_RESULTS_PATH")
+        if env_path is not None:
+            cleaned = env_path.strip()
+            if not cleaned:
+                raise RuntimeError(
+                    "Configuration error: NEXUS_BENCHMARK_RESULTS_PATH cannot be empty when set."
+                )
+            return Path(cleaned)
+        return None
+
+    @property
     def database_url(self) -> str | None:
         val = os.getenv("NEXUS_DB_URL", "").strip()
         if not val:
@@ -541,6 +554,7 @@ class Settings:
         self.get_auth_secret()
         _ = (
             self.environment,
+            self.benchmark_results_path,
             self.access_token_ttl_minutes,
             self.max_arch_nodes,
             self.max_arch_edges,

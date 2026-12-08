@@ -51,8 +51,9 @@ frontend/dist
 frontend/dist-ssr
 *.tsbuildinfo
 
-# Non-runtime research, benchmark & docs
-benchmark
+# Non-runtime research, benchmark scripts/caches & docs (preserve read-only benchmark/results.json)
+benchmark/*
+!benchmark/results.json
 research
 docs
 *.log

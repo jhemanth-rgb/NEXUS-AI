@@ -190,6 +190,7 @@ export function mapBackendArchitectureToTopology(
           label: node.name,
           codeName: `${node.type.toUpperCase()} · ${node.trust_level.toUpperCase()}`,
           kind: NODE_KIND_MAP[node.type] ?? 'agent',
+          rawType: node.type,
           trustLevel: node.trust_level,
           trustBoundary: boundary,
           trustBoundaryLabel: zoneLabel,

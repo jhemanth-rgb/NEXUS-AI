@@ -31,6 +31,8 @@ export function CyberEdge({
   })
 
   const isSuspicious = data?.pathType === 'suspicious'
+  const isDimmed = Boolean(data?.isDimmed)
+  const isSimulatedPropagation = Boolean(data?.isSimulatedPropagation)
   const strokeColor = isSuspicious ? '#FF4D6A' : '#22E4FF'
 
   return (
@@ -42,10 +44,14 @@ export function CyberEdge({
         className={isSuspicious ? 'nexus-edge-suspicious' : 'nexus-edge-normal'}
         style={{
           stroke: strokeColor,
-          strokeWidth: isSuspicious ? 2.4 : 1.75,
-          filter: isSuspicious
-            ? 'drop-shadow(0 0 6px rgba(255, 77, 106, 0.7))'
-            : 'drop-shadow(0 0 4px rgba(34, 228, 255, 0.45))',
+          strokeWidth: isSimulatedPropagation ? 2.8 : isSuspicious ? 2.4 : 1.75,
+          opacity: isDimmed ? 0.25 : 1,
+          strokeDasharray: data?.isSimulatedChannel ? '6 4' : undefined,
+          filter: isDimmed
+            ? undefined
+            : isSuspicious
+              ? 'drop-shadow(0 0 6px rgba(255, 77, 106, 0.7))'
+              : 'drop-shadow(0 0 4px rgba(34, 228, 255, 0.45))',
         }}
       />
       {data?.channelLabel && (

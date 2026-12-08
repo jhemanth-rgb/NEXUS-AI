@@ -113,7 +113,10 @@ services:
       NEXUS_REQUEST_ID_HEADER: ${NEXUS_REQUEST_ID_HEADER:-X-Request-ID}
       NEXUS_SERVICE_NAME: ${NEXUS_SERVICE_NAME:-nexus-ai-backend}
       NEXUS_METRICS_ENABLED: ${NEXUS_METRICS_ENABLED:-true}
+      NEXUS_BENCHMARK_RESULTS_PATH: ${NEXUS_BENCHMARK_RESULTS_PATH:-/app/benchmark/results.json}
       PROMETHEUS_MULTIPROC_DIR: /tmp/prometheus_multiproc
+    volumes:
+      - ./benchmark/results.json:/app/benchmark/results.json:ro
     expose:
       - "8000"
     networks:

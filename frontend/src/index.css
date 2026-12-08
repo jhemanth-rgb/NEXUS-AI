@@ -129,6 +129,10 @@
   display: none;
 }
 
+.nexus-reactflow .react-flow__edge-interaction {
+  pointer-events: none;
+}
+
 @keyframes nexus-pulse-flow {
   0% {
     stroke-dashoffset: 24;
@@ -186,12 +190,20 @@
     display: block !important;
   }
 
-  .nexus-report-print > .grid {
+  .nexus-report-print > .grid,
+  .nexus-report-print > div > .grid {
     display: block !important;
   }
 
-  .nexus-report-print > .grid > * {
+  .nexus-report-print > .grid > *,
+  .nexus-report-print > div > .grid > * {
     margin-bottom: 12px !important;
+  }
+
+  h1,
+  h2,
+  h3 {
+    break-after: avoid !important;
   }
 
   .nexus-report-print .grid .nexus-panel {

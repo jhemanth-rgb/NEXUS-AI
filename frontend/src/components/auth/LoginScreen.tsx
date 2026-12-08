@@ -1,16 +1,18 @@
-import { AlertTriangle, Lock, ShieldCheck } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Lock, ShieldCheck } from 'lucide-react'
 import type { FormEvent } from 'react'
 import { useState } from 'react'
 
 interface LoginScreenProps {
   isAuthenticating: boolean
   errorMessage: string | null
+  noticeMessage?: string | null
   onLogin: (email: string, password: string) => Promise<void>
 }
 
 export function LoginScreen({
   isAuthenticating,
   errorMessage,
+  noticeMessage = null,
   onLogin,
 }: LoginScreenProps) {
   const [email, setEmail] = useState('')
@@ -45,6 +47,16 @@ export function LoginScreen({
         <p className="mt-1 text-xs text-[#AAB6D6]">
           Authenticate with provisioned credentials to access workspace structural security and WhatIf intelligence.
         </p>
+
+        {noticeMessage && !errorMessage && (
+          <div
+            role="status"
+            className="mt-4 flex items-start gap-2.5 rounded-md border border-[#10B981]/50 bg-[#081F1A]/90 px-3.5 py-2.5 text-xs text-[#A7F3D0]"
+          >
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#34D399]" />
+            <span>{noticeMessage}</span>
+          </div>
+        )}
 
         {errorMessage && (
           <div

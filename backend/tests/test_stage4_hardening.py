@@ -42,6 +42,7 @@ EXPECTED_27_ROUTES = {
     "/api/v1/workspaces/{workspace_id}/whatif/scenarios",
     "/api/v1/workspaces/{workspace_id}/whatif/active",
     "/api/v1/workspaces/{workspace_id}/whatif/run",
+    "/api/v1/research/benchmarks",
 }
 
 
