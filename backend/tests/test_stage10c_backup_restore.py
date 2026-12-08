@@ -121,47 +121,185 @@ def test_backup_restore_rich_database_preserves_data_schema_fks_and_checksums(
 
 
 def test_backup_during_concurrent_wal_writes_stays_consistent(tmp_path: Path) -> None:
-    """Online backup completes cleanly and verifies OK while concurrent WAL telemetry writes run."""
+    """Online backup captures committed baseline and concurrent WAL writes consistently."""
     src_db = tmp_path / "live_wal.db"
     backup_dir = tmp_path / "backups"
+    restored_db = tmp_path / "restored" / "restored.db"
     initialize_and_seed_database(src_db)
     ws_id = WORKSPACE_SEED_CATALOG[0].id
 
+    # Commit and verify a known baseline record before starting concurrent WAL writers.
+    with connection_scope(src_db) as conn:
+        baseline_id = record_telemetry_event(conn, ws_id, "prompt_injection", True, 5.0)
+    with connection_scope(src_db) as conn:
+        assert [r["id"] for r in TelemetryRepository.list_events(conn, ws_id)] == [baseline_id]
+
+    commit_lock = threading.Lock()
+    committed_ids: list[int] = [baseline_id]
+    first_concurrent_commit = threading.Event()
     stop_writing = threading.Event()
     writer_errors: list[Exception] = []
-    committed_count = 0
 
     def concurrent_writer() -> None:
-        nonlocal committed_count
         try:
             idx = 0
-            while not stop_writing.is_set() and idx < 40:
+            while not stop_writing.is_set() and idx < 60:
                 with connection_scope(src_db) as c:
-                    record_telemetry_event(c, ws_id, "prompt_injection", True, 10.0 + idx)
-                committed_count += 1
+                    event_id = record_telemetry_event(c, ws_id, "prompt_injection", True, 10.0 + idx)
+                with commit_lock:
+                    committed_ids.append(event_id)
+                first_concurrent_commit.set()
                 idx += 1
-                time.sleep(0.005)
+                time.sleep(0.002)
         except Exception as exc:  # pragma: no cover
             writer_errors.append(exc)
 
     writer = threading.Thread(target=concurrent_writer)
     writer.start()
-    time.sleep(0.02)
-    manifest = create_backup(source_db=src_db, backup_dir=backup_dir)
-    stop_writing.set()
-    writer.join(timeout=5.0)
+    try:
+        # Synchronize deterministically on at least one concurrent WAL commit before snapshotting.
+        assert first_concurrent_commit.wait(timeout=5.0)
+        with commit_lock:
+            expected_pre_backup_ids = list(committed_ids)
+
+        manifest = create_backup(source_db=src_db, backup_dir=backup_dir)
+    finally:
+        stop_writing.set()
+        writer.join(timeout=5.0)
 
     assert writer_errors == []
-    assert committed_count > 0
+    assert len(expected_pre_backup_ids) >= 2
+    assert len(committed_ids) >= len(expected_pre_backup_ids)
+
+    backup_file = backup_dir / manifest.backup_filename
+    assert not Path(f"{backup_file}-wal").exists()
+    assert not Path(f"{backup_file}-shm").exists()
+
+    verified = verify_backup(backup_file, require_manifest=True)
+    assert verified.integrity_check == "ok"
+    assert verified.foreign_key_check_passed is True
+    assert verified.checksum_verified is True
+
+    # Restore to an isolated destination so backup archive & manifest remain unmodified.
+    restore_backup(backup_file, destination_db=restored_db)
+    with connection_scope(restored_db) as conn:
+        backed_ids = sorted(row["id"] for row in TelemetryRepository.list_events(conn, ws_id))
+        assert baseline_id in backed_ids
+        assert len(expected_pre_backup_ids) <= len(backed_ids) <= len(committed_ids)
+        # Snapshot must equal an exact committed prefix with zero partial or lost committed records.
+        assert backed_ids == committed_ids[: len(backed_ids)]
+    # Re-verifying the untouched backup archive must continue passing SHA-256 verification.
+    assert verify_backup(backup_file, require_manifest=True).checksum_verified is True
+
+
+def test_backup_preserves_baseline_when_concurrent_writer_is_delayed(tmp_path: Path) -> None:
+    """Regression test: if concurrent writer scheduling lags past backup start, committed baseline still survives."""
+    src_db = tmp_path / "delayed_writer_wal.db"
+    backup_dir = tmp_path / "backups"
+    restored_db = tmp_path / "restored" / "restored.db"
+    initialize_and_seed_database(src_db)
+    ws_id = WORKSPACE_SEED_CATALOG[0].id
+
+    with connection_scope(src_db) as conn:
+        baseline_id = record_telemetry_event(conn, ws_id, "prompt_injection", True, 7.5)
+
+    allow_concurrent_write = threading.Event()
+    concurrent_committed = threading.Event()
+    writer_errors: list[Exception] = []
+    late_ids: list[int] = []
+
+    def delayed_writer() -> None:
+        try:
+            assert allow_concurrent_write.wait(timeout=5.0)
+            with connection_scope(src_db) as conn:
+                late_ids.append(record_telemetry_event(conn, ws_id, "tool_hijack", True, 12.0))
+            concurrent_committed.set()
+        except Exception as exc:  # pragma: no cover
+            writer_errors.append(exc)
+
+    writer = threading.Thread(target=delayed_writer)
+    writer.start()
+    try:
+        # Simulate CI thread-scheduling stall: backup finishes before the concurrent writer executes.
+        manifest = create_backup(source_db=src_db, backup_dir=backup_dir)
+    finally:
+        allow_concurrent_write.set()
+        writer.join(timeout=5.0)
+
+    assert writer_errors == []
+    assert concurrent_committed.is_set()
+    assert len(late_ids) == 1
+
+    backup_file = backup_dir / manifest.backup_filename
+    verified = verify_backup(backup_file, require_manifest=True)
+    assert verified.checksum_verified is True
+    restore_backup(backup_file, destination_db=restored_db)
+    with connection_scope(restored_db) as conn:
+        backed_ids = [row["id"] for row in TelemetryRepository.list_events(conn, ws_id)]
+        assert backed_ids == [baseline_id]
+
+
+def test_backup_captures_uncheckpointed_wal_frames_and_excludes_uncommitted_writes(
+    tmp_path: Path,
+) -> None:
+    """Committed WAL-only frames are captured without checkpointing while uncommitted writes are excluded."""
+    src_db = tmp_path / "uncheckpointed_wal.db"
+    backup_dir = tmp_path / "backups"
+    restored_db = tmp_path / "restored" / "restored.db"
+    initialize_and_seed_database(src_db)
+    ws_id = WORKSPACE_SEED_CATALOG[0].id
+
+    wal_conn = sqlite3.connect(str(src_db), check_same_thread=False, timeout=5.0)
+    uncommitted_conn = sqlite3.connect(str(src_db), check_same_thread=False, timeout=5.0)
+    try:
+        wal_conn.execute("PRAGMA journal_mode = WAL;")
+        wal_conn.execute("PRAGMA wal_autocheckpoint = 0;")
+        wal_conn.execute("PRAGMA foreign_keys = ON;")
+
+        committed_containment_values = [11.0 + i for i in range(5)]
+        for i, val in enumerate(committed_containment_values):
+            wal_conn.execute(
+                """
+                INSERT INTO telemetry_events (workspace_id, timestamp, category, blocked, containment_ms)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (ws_id, f"2026-01-01T00:00:0{i}Z", "prompt_injection", 1, val),
+            )
+        wal_conn.commit()
+
+        wal_file = Path(f"{src_db}-wal")
+        assert wal_file.exists() and wal_file.stat().st_size > 0
+
+        # Hold an open uncommitted write transaction concurrently during online backup.
+        uncommitted_conn.execute("PRAGMA foreign_keys = ON;")
+        uncommitted_conn.execute("BEGIN;")
+        uncommitted_conn.execute(
+            """
+            INSERT INTO telemetry_events (workspace_id, timestamp, category, blocked, containment_ms)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (ws_id, "2026-01-01T00:05:00Z", "shadow_exfil", 0, 999.0),
+        )
+
+        manifest = create_backup(source_db=src_db, backup_dir=backup_dir)
+    finally:
+        if uncommitted_conn.in_transaction:
+            uncommitted_conn.rollback()
+        uncommitted_conn.close()
+        wal_conn.close()
 
     backup_file = backup_dir / manifest.backup_filename
     verified = verify_backup(backup_file, require_manifest=True)
     assert verified.integrity_check == "ok"
     assert verified.foreign_key_check_passed is True
-    with connection_scope(backup_file) as conn:
-        # Backup reflects a valid prefix/snapshot of committed WAL events without partial rows
-        cnt = len(TelemetryRepository.list_events(conn, ws_id))
-        assert 1 <= cnt <= committed_count
+    assert verified.checksum_verified is True
+
+    restore_backup(backup_file, destination_db=restored_db)
+    with connection_scope(restored_db) as conn:
+        events = TelemetryRepository.list_events(conn, ws_id)
+        restored_values = sorted(float(e["containment_ms"]) for e in events)
+        assert restored_values == committed_containment_values
+        assert 999.0 not in restored_values
 
 
 def test_verify_and_restore_reject_corruption_checksum_mismatch_fk_and_future_version(
