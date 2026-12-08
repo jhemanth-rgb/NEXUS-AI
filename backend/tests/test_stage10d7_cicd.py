@@ -232,3 +232,38 @@ def test_ci_docker_build_to_trivy_and_sbom_tag_consistency() -> None:
         "release-candidate-backend:${{ github.sha }}",
         "release-candidate-frontend:${{ github.sha }}",
     }
+
+
+def test_sbom_output_directories_created_before_sbom_actions() -> None:
+    """Both CI and release workflows must create parent output directories before anchore/sbom-action runs."""
+    workflow_jobs = (
+        (".github/workflows/ci.yml", "docker-build-scan-sbom"),
+        (".github/workflows/release.yml", "build-scan-push-images"),
+    )
+    for rel_path, job_name in workflow_jobs:
+        wf = yaml.safe_load((REPO_ROOT / rel_path).read_text(encoding="utf-8"))
+        steps = wf["jobs"][job_name]["steps"]
+
+        sbom_indices = [
+            idx
+            for idx, step in enumerate(steps)
+            if str(step.get("uses", "")).startswith("anchore/sbom-action@")
+        ]
+        assert sbom_indices, f"Expected anchore/sbom-action steps in {rel_path}:{job_name}"
+        first_sbom_idx = min(sbom_indices)
+
+        output_dirs = {
+            Path(str(steps[idx]["with"]["output-file"])).parent.as_posix()
+            for idx in sbom_indices
+        }
+        assert output_dirs and "." not in output_dirs, (
+            f"Expected explicit SBOM output directory in {rel_path}:{job_name}, got {output_dirs}"
+        )
+
+        prior_run_scripts = "\n".join(
+            str(step.get("run", "")) for step in steps[:first_sbom_idx]
+        )
+        for out_dir in output_dirs:
+            assert re.search(rf"\bmkdir\s+-p\b[^\n]*\b{re.escape(out_dir)}\b", prior_run_scripts), (
+                f"{rel_path}:{job_name} must run 'mkdir -p {out_dir}' before first anchore/sbom-action step"
+            )
