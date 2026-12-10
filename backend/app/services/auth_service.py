@@ -10,7 +10,7 @@ import jwt
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
 
-from app.core.config import WORKSPACE_SEED_CATALOG, settings
+from app.core.config import DEMO_WORKSPACE_IDS, WORKSPACE_SEED_CATALOG, settings
 from app.db.auth_repository import (
     SessionRepository,
     UserRecord,
@@ -33,6 +33,9 @@ from app.models.auth import (
 )
 
 _PASSWORD_HASHER = PasswordHasher()
+DEMO_PRINCIPAL_ID = "demo-principal"
+DEMO_PRINCIPAL_EMAIL = "demo@nexus-ai.sandbox"
+DEMO_PRINCIPAL_NAME = "Public Demo Evaluator"
 
 
 class AuthenticationError(Exception):
@@ -41,6 +44,22 @@ class AuthenticationError(Exception):
 
 class AuthorizationError(Exception):
     """Raised when an authenticated principal lacks required role or workspace access."""
+
+
+def _build_demo_authenticated_user(session_jti: str = "") -> AuthenticatedUser:
+    """Build the fixed read-only DEMO principal isolated exclusively to ws-demo-* workspaces."""
+    demo_roles: dict[str, WorkspaceMembershipRole] = {
+        ws_id: "VIEWER" for ws_id in sorted(DEMO_WORKSPACE_IDS)
+    }
+    return AuthenticatedUser(
+        id=DEMO_PRINCIPAL_ID,
+        email=DEMO_PRINCIPAL_EMAIL,
+        display_name=DEMO_PRINCIPAL_NAME,
+        role="DEMO",
+        is_active=True,
+        workspace_roles=demo_roles,
+        session_jti=session_jti,
+    )
 
 
 def hash_password(plain_password: str) -> str:
@@ -115,8 +134,36 @@ def authenticate_user(
     )
 
 
-def validate_access_token(conn: DbConnection, token: str) -> AuthenticatedUser:
-    """Decode JWT signature/expiration (supporting kid-based key rotation) and confirm session state."""
+def issue_demo_token() -> TokenResponse:
+    """Mint a short-lived, stateless HS256 JWT scoped strictly read-only to DEMO_WORKSPACE_IDS."""
+    if not settings.demo_enabled:
+        raise AuthenticationError("Public demo mode is disabled.")
+
+    secret = settings.get_auth_secret()
+    kid = settings.auth_key_id
+    now_dt = datetime.now(UTC)
+    ttl_seconds = settings.demo_token_ttl_minutes * 60
+    exp_dt = now_dt + timedelta(seconds=ttl_seconds)
+    jti = f"demo-{uuid.uuid4().hex}"
+
+    payload = {
+        "sub": DEMO_PRINCIPAL_ID,
+        "jti": jti,
+        "role": "DEMO",
+        "token_use": "demo",
+        "iat": int(now_dt.timestamp()),
+        "exp": int(exp_dt.timestamp()),
+    }
+    token = jwt.encode(payload, secret, algorithm="HS256", headers={"kid": kid})
+    return TokenResponse(
+        access_token=token,
+        expires_in_seconds=ttl_seconds,
+        user=_build_demo_authenticated_user(session_jti=jti),
+    )
+
+
+def _decode_verified_jwt_payload(token: str) -> dict[str, object]:
+    """Decode and verify HS256 JWT signature, kid, and required claims without DB access."""
     if not token:
         raise AuthenticationError("Authentication credentials were not provided.")
 
@@ -127,12 +174,11 @@ def validate_access_token(conn: DbConnection, token: str) -> AuthenticatedUser:
         raise AuthenticationError("Authentication token is invalid or expired.") from exc
 
     raw_kid = header.get("kid")
-    payload: dict[str, object] | None = None
     if raw_kid is not None:
         if not isinstance(raw_kid, str) or raw_kid not in keyring:
             raise AuthenticationError("Authentication token references an unrecognized signing key.")
         try:
-            payload = jwt.decode(
+            return jwt.decode(
                 token,
                 keyring[raw_kid],
                 algorithms=["HS256"],
@@ -140,22 +186,46 @@ def validate_access_token(conn: DbConnection, token: str) -> AuthenticatedUser:
             )
         except jwt.PyJWTError as exc:
             raise AuthenticationError("Authentication token is invalid or expired.") from exc
-    else:
-        # Backward compatibility for pre-rotation tokens issued without a 'kid' header.
-        for candidate_secret in ordered_secrets:
-            try:
-                payload = jwt.decode(
-                    token,
-                    candidate_secret,
-                    algorithms=["HS256"],
-                    options={"require": ["sub", "jti", "exp"]},
-                )
-                break
-            except jwt.PyJWTError:
-                continue
-        if payload is None:
-            raise AuthenticationError("Authentication token is invalid or expired.")
 
+    for candidate_secret in ordered_secrets:
+        try:
+            return jwt.decode(
+                token,
+                candidate_secret,
+                algorithms=["HS256"],
+                options={"require": ["sub", "jti", "exp"]},
+            )
+        except jwt.PyJWTError:
+            continue
+    raise AuthenticationError("Authentication token is invalid or expired.")
+
+
+def validate_stateless_demo_token(token: str) -> AuthenticatedUser | None:
+    """Validate signature and feature flag if token is a DEMO token; return None for normal tokens."""
+    payload = _decode_verified_jwt_payload(token)
+    if payload.get("role") != "DEMO" and payload.get("token_use") != "demo":
+        return None
+    user_id = str(payload.get("sub") or "")
+    jti = str(payload.get("jti") or "")
+    if (
+        payload.get("role") != "DEMO"
+        or payload.get("token_use") != "demo"
+        or user_id != DEMO_PRINCIPAL_ID
+        or not jti.startswith("demo-")
+    ):
+        raise AuthenticationError("Authentication token is invalid or expired.")
+    if not settings.demo_enabled:
+        raise AuthenticationError("Public demo mode is disabled.")
+    return _build_demo_authenticated_user(session_jti=jti)
+
+
+def validate_access_token(conn: DbConnection, token: str) -> AuthenticatedUser:
+    """Decode JWT signature/expiration (supporting kid-based key rotation) and confirm session state."""
+    demo_user = validate_stateless_demo_token(token)
+    if demo_user is not None:
+        return demo_user
+
+    payload = _decode_verified_jwt_payload(token)
     user_id = str(payload.get("sub") or "")
     jti = str(payload.get("jti") or "")
     now_iso = datetime.now(UTC).isoformat()
@@ -164,7 +234,7 @@ def validate_access_token(conn: DbConnection, token: str) -> AuthenticatedUser:
         raise AuthenticationError("Session has expired or been logged out.")
 
     user = UserRepository.get_by_id(conn, user_id)
-    if user is None or not user.is_active:
+    if user is None or not user.is_active or user.role == "DEMO":
         raise AuthenticationError("User account is inactive or no longer exists.")
 
     return _to_authenticated_user(conn, user, session_jti=jti)
@@ -181,6 +251,8 @@ def create_user_account(
     request: CreateUserRequest,
 ) -> UserSummaryResponse:
     """Provision a user account (ADMIN-only via API or bootstrap CLI)."""
+    if request.role == "DEMO":
+        raise ValueError("Cannot provision persistent accounts with the synthetic DEMO role.")
     pw_hash = hash_password(request.password)
     with immediate_transaction(conn, lock_scope="global:auth_admin"):
         existing = UserRepository.get_by_email(conn, request.email)
@@ -248,6 +320,8 @@ def update_user_lifecycle(
 
         next_active = target.is_active if request.is_active is None else request.is_active
         next_role = target.role if request.role is None else request.role
+        if next_role == "DEMO":
+            raise ValueError("Cannot assign the synthetic DEMO role to persistent accounts.")
 
         if target_user_id == actor_user_id and (not next_active or next_role != "ADMIN"):
             raise ValueError(
@@ -316,6 +390,8 @@ def change_own_password(
     request: ChangePasswordRequest,
 ) -> PasswordUpdateResponse:
     """Rotate the authenticated caller's password after verifying current credentials and revoke sessions."""
+    if user.role == "DEMO":
+        raise AuthorizationError("Password changes are disabled in read-only demo mode.")
     with immediate_transaction(conn, lock_scope=f"user:{user.id}"):
         record = UserRepository.get_by_id(conn, user.id, for_update=True)
         if record is None or not record.is_active or not verify_password(
@@ -370,6 +446,19 @@ def authorize_workspace_access(
     require_write: bool = False,
 ) -> UserRole:
     """Enforce workspace-level RBAC. Raises AuthorizationError on any violation."""
+    if user.role == "DEMO":
+        if not settings.demo_enabled:
+            raise AuthorizationError("Public demo mode is disabled.")
+        if workspace_id not in DEMO_WORKSPACE_IDS:
+            raise AuthorizationError(
+                f"Demo access is restricted to synthetic demo workspaces; workspace '{workspace_id}' is forbidden."
+            )
+        if require_write:
+            raise AuthorizationError(
+                f"Public demo sessions are read-only and cannot modify workspace '{workspace_id}'."
+            )
+        return "VIEWER"
+
     if user.role == "ADMIN":
         return "ADMIN"
 

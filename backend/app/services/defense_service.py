@@ -63,6 +63,7 @@ def _compute_defense_layers_snapshot(
     workspace_id: str,
     *,
     persist_metrics: bool,
+    include_active_sim: bool = True,
 ) -> DefenseLayersResponse:
     """Evaluate workspace defense layer scores and optionally persist computed metrics."""
     _, quarantined_ids, effective_arch, _, effective_analysis = (
@@ -73,7 +74,11 @@ def _compute_defense_layers_snapshot(
         str(row["id"]): row
         for row in DefenseLayerRepository.list_defense_layers(conn, workspace_id)
     }
-    active_sim = WhatIfRepository.get_active_simulation(conn, workspace_id)
+    active_sim = (
+        WhatIfRepository.get_active_simulation(conn, workspace_id)
+        if include_active_sim
+        else None
+    )
     sim_affected_layer = (
         str(active_sim["result"].get("delta", {}).get("affected_layer_id", ""))
         if active_sim is not None
@@ -247,6 +252,7 @@ def evaluate_defense_layers(
     workspace_id: str,
     *,
     persist: bool = True,
+    include_active_sim: bool = True,
 ) -> DefenseLayersResponse:
     """Compute workspace defense layer posture, persisting atomically when requested."""
     tx_ctx = (
@@ -255,7 +261,12 @@ def evaluate_defense_layers(
         else nullcontext(conn)
     )
     with tx_ctx:
-        return _compute_defense_layers_snapshot(conn, workspace_id, persist_metrics=persist)
+        return _compute_defense_layers_snapshot(
+            conn,
+            workspace_id,
+            persist_metrics=persist,
+            include_active_sim=include_active_sim,
+        )
 
 
 def update_defense_layer_policy(

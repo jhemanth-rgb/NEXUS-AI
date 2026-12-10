@@ -6,9 +6,10 @@ import sqlite3
 from pathlib import Path
 from typing import Literal
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, HTTPException, Request, status
 from fastapi.responses import JSONResponse
 
+from app.api.v1.deps import resolve_optional_bearer_user
 from app.core.config import settings
 from app.db.database import DatabaseError, PostgresConnection
 from app.db.migrations import (
@@ -153,8 +154,17 @@ def get_health() -> HealthResponse:
         status.HTTP_503_SERVICE_UNAVAILABLE: {"model": ReadinessResponse},
     },
 )
-def get_readiness() -> ReadinessResponse | JSONResponse:
+def get_readiness(
+    request: Request,
+) -> ReadinessResponse | JSONResponse:
     """Verify database, migration version, and active Redis dependencies without writing to storage."""
+    current_user = resolve_optional_bearer_user(request)
+    if current_user is not None and current_user.role == "DEMO":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Internal dependency readiness diagnostics are disabled in demo mode.",
+        )
+
     db_status, schema_ver = _check_database_readiness()
     try:
         backend = settings.rate_limit_backend
@@ -163,6 +173,12 @@ def get_readiness() -> ReadinessResponse | JSONResponse:
     redis_status = _check_redis_readiness(backend)
 
     is_ready = db_status == "ok" and (backend != "redis" or redis_status == "ok")
+    if settings.demo_enabled and current_user is None:
+        return JSONResponse(
+            status_code=status.HTTP_200_OK if is_ready else status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={"status": "ready" if is_ready else "unready"},
+        )
+
     payload = ReadinessResponse(
         status="ready" if is_ready else "unready",
         database=db_status,

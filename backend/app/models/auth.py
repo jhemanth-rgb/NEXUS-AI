@@ -6,8 +6,17 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-UserRole = Literal["ADMIN", "OWNER", "VIEWER"]
+UserRole = Literal["ADMIN", "OWNER", "VIEWER", "DEMO"]
+PersistentUserRole = Literal["ADMIN", "OWNER", "VIEWER"]
 WorkspaceMembershipRole = Literal["OWNER", "VIEWER"]
+
+
+class DemoStatusResponse(BaseModel):
+    """Publicly safe feature-flag metadata describing read-only demo availability."""
+
+    enabled: bool
+    workspace_ids: list[str] = Field(default_factory=list)
+    token_ttl_minutes: int
 
 
 class AuthenticatedUser(BaseModel):
@@ -59,7 +68,7 @@ class CreateUserRequest(BaseModel):
     email: str = Field(..., min_length=3, max_length=254)
     display_name: str = Field(..., min_length=1, max_length=120)
     password: str = Field(..., min_length=10, max_length=128)
-    role: UserRole
+    role: PersistentUserRole
 
     @field_validator("password")
     @classmethod
@@ -108,7 +117,7 @@ class AdminUpdateUserRequest(BaseModel):
     """Admin-only account lifecycle update payload (activation state and/or global role)."""
 
     is_active: bool | None = None
-    role: UserRole | None = None
+    role: PersistentUserRole | None = None
 
     @model_validator(mode="after")
     def require_at_least_one_field(self) -> "AdminUpdateUserRequest":

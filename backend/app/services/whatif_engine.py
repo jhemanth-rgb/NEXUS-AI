@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from collections import deque
 from typing import Literal
+import uuid
 
 from app.core.config import settings
-from app.db.database import DbConnection, immediate_transaction
+from app.db.database import DbConnection, immediate_transaction, read_transaction
 from app.db.repositories import (
     IncidentRepository,
     WhatIfRepository,
@@ -574,6 +575,24 @@ def run_whatif_simulation(
             workspace_id=workspace_id,
             scenario_id=scenario_id,
             target_node_id=target_node_id,
+            persist=True,
+        )
+
+
+def preview_whatif_simulation(
+    conn: DbConnection,
+    workspace_id: str,
+    scenario_id: str | None = None,
+    target_node_id: str | None = None,
+) -> WhatIfSimulationResponse:
+    """Execute stateless counterfactual WhatIf computation strictly read-only with zero DB writes."""
+    with read_transaction(conn):
+        return _run_whatif_simulation_tx(
+            conn=conn,
+            workspace_id=workspace_id,
+            scenario_id=scenario_id,
+            target_node_id=target_node_id,
+            persist=False,
         )
 
 
@@ -582,6 +601,8 @@ def _run_whatif_simulation_tx(
     workspace_id: str,
     scenario_id: str | None = None,
     target_node_id: str | None = None,
+    *,
+    persist: bool = True,
 ) -> WhatIfSimulationResponse:
     _, quarantined_ids, effective_arch, baseline_analysis, effective_analysis = (
         analyze_workspace_effective_topology(conn, workspace_id)
@@ -599,17 +620,28 @@ def _run_whatif_simulation_tx(
     if target_node_id and target_node_id != scenario.target_node_id:
         scenario = scenario.model_copy(update={"target_node_id": effective_target_id})
 
-    # Ensure consecutive runs without explicit clear always evaluate against clean unsimulated baseline
-    WhatIfRepository.clear_active_simulation(conn, workspace_id)
-    IncidentRepository.delete_whatif_incidents(conn, workspace_id)
+    if persist:
+        # Ensure consecutive runs without explicit clear always evaluate against clean unsimulated baseline
+        WhatIfRepository.clear_active_simulation(conn, workspace_id)
+        IncidentRepository.delete_whatif_incidents(conn, workspace_id)
 
     # Baseline metrics (before counterfactual)
     baseline_shadowleak = evaluate_shadowleak(
         workspace_id, effective_arch, effective_analysis
     )
-    defense = evaluate_defense_layers(conn, workspace_id)
+    defense = evaluate_defense_layers(
+        conn,
+        workspace_id,
+        persist=persist,
+        include_active_sim=False,
+    )
     telemetry = get_attack_pressure(conn, workspace_id, "24H")
-    incidents = IncidentRepository.list_incidents(conn, workspace_id)
+    all_incidents = IncidentRepository.list_incidents(conn, workspace_id)
+    incidents = (
+        all_incidents
+        if persist
+        else [inc for inc in all_incidents if inc.get("source_type") != "whatif"]
+    )
 
     avg_defense = (
         sum(layer.effectiveness for layer in defense.layers) / max(1, len(defense.layers))
@@ -850,40 +882,43 @@ def _run_whatif_simulation_tx(
     )
 
     executed_at = utc_now_iso()
-    payload_for_db = {
-        "scenario": scenario.model_dump(),
-        "delta": delta.model_dump(),
-        "counterfactual_critical_components": counterfactual_analysis.critical_components,
-        "counterfactual_spofs": counterfactual_analysis.single_points_of_failure,
-        "quarantined_nodes_applied": quarantined_ids,
-        "cascade_formula": CASCADE_PROPAGATION_FORMULA,
-        "cascade_impacts": [c.model_dump() for c in cascade_impacts],
-        "defense_layer_stresses": [d.model_dump() for d in defense_stresses],
-        "ranked_mitigations": [m.model_dump() for m in ranked_mitigations],
-        "explanation": explanation.model_dump(),
-    }
-    sim_id = WhatIfRepository.save_simulation(
-        conn=conn,
-        workspace_id=workspace_id,
-        scenario_id=scenario.id,
-        scenario_code=scenario.code,
-        target_node_id=effective_target_id,
-        result=payload_for_db,
-        mark_active=True,
-    )
+    if persist:
+        payload_for_db = {
+            "scenario": scenario.model_dump(),
+            "delta": delta.model_dump(),
+            "counterfactual_critical_components": counterfactual_analysis.critical_components,
+            "counterfactual_spofs": counterfactual_analysis.single_points_of_failure,
+            "quarantined_nodes_applied": quarantined_ids,
+            "cascade_formula": CASCADE_PROPAGATION_FORMULA,
+            "cascade_impacts": [c.model_dump() for c in cascade_impacts],
+            "defense_layer_stresses": [d.model_dump() for d in defense_stresses],
+            "ranked_mitigations": [m.model_dump() for m in ranked_mitigations],
+            "explanation": explanation.model_dump(),
+        }
+        sim_id = WhatIfRepository.save_simulation(
+            conn=conn,
+            workspace_id=workspace_id,
+            scenario_id=scenario.id,
+            scenario_code=scenario.code,
+            target_node_id=effective_target_id,
+            result=payload_for_db,
+            mark_active=True,
+        )
 
-    IncidentRepository.upsert_incident(
-        conn=conn,
-        incident_id=f"SIM-{sim_id[-6:].upper()}",
-        workspace_id=workspace_id,
-        severity="CRITICAL" if not target_is_quarantined else "LOW",
-        title=f"{scenario.name} (Counterfactual Simulation)",
-        affected_component=scenario.target_node_label,
-        affected_node_id=effective_target_id,
-        status="CONTAINED" if target_is_quarantined else "SIMULATED",
-        vector=f"{scenario.code} · NetworkX Counterfactual",
-        source_type="whatif",
-    )
+        IncidentRepository.upsert_incident(
+            conn=conn,
+            incident_id=f"SIM-{sim_id[-6:].upper()}",
+            workspace_id=workspace_id,
+            severity="CRITICAL" if not target_is_quarantined else "LOW",
+            title=f"{scenario.name} (Counterfactual Simulation)",
+            affected_component=scenario.target_node_label,
+            affected_node_id=effective_target_id,
+            status="CONTAINED" if target_is_quarantined else "SIMULATED",
+            vector=f"{scenario.code} · NetworkX Counterfactual",
+            source_type="whatif",
+        )
+    else:
+        sim_id = f"preview-{uuid.uuid4().hex[:12]}"
 
     return WhatIfSimulationResponse(
         simulation_id=sim_id,

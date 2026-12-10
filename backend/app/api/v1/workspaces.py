@@ -15,6 +15,7 @@ from app.api.v1.deps import (
     require_workspace_read,
     require_workspace_write,
 )
+from app.core.config import DEMO_WORKSPACE_IDS
 from app.core.logging_utils import emit_security_audit_event
 from app.db.repositories import (
     AnalysisRunRepository,
@@ -65,7 +66,9 @@ def list_workspaces(
     conn: DbConnection = Depends(get_db),
 ) -> WorkspacesListResponse:
     records = WorkspaceRepository.list_workspaces(conn)
-    if current_user.role != "ADMIN":
+    if current_user.role == "DEMO":
+        records = [ws for ws in records if ws.id in DEMO_WORKSPACE_IDS]
+    elif current_user.role != "ADMIN":
         records = [ws for ws in records if ws.id in current_user.workspace_roles]
     items: list[WorkspaceSummaryItem] = []
 

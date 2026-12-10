@@ -13,6 +13,7 @@ from app.main import create_app
 EXPECTED_27_ROUTES = {
     "/api/v1/health",
     "/api/v1/health/ready",
+    "/api/v1/auth/demo",
     "/api/v1/auth/login",
     "/api/v1/auth/logout",
     "/api/v1/auth/me",
@@ -41,6 +42,7 @@ EXPECTED_27_ROUTES = {
     "/api/v1/workspaces/{workspace_id}/shadowleak/scan",
     "/api/v1/workspaces/{workspace_id}/whatif/scenarios",
     "/api/v1/workspaces/{workspace_id}/whatif/active",
+    "/api/v1/workspaces/{workspace_id}/whatif/preview",
     "/api/v1/workspaces/{workspace_id}/whatif/run",
     "/api/v1/research/benchmarks",
 }

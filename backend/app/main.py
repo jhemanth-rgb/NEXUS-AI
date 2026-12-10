@@ -16,6 +16,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.v1.architectures import router as architectures_router
 from app.api.v1.auth import router as auth_router
+from app.api.v1.deps import resolve_optional_bearer_user
 from app.api.v1.health import router as health_router
 from app.api.v1.incidents import router as incidents_router
 from app.api.v1.posture import router as posture_router
@@ -447,9 +448,27 @@ def create_app() -> FastAPI:
     application.include_router(research_router, prefix=settings.api_v1_prefix)
 
     @application.get("/metrics", include_in_schema=False)
-    def get_internal_metrics() -> Response:
+    def get_internal_metrics(request: Request) -> Response:
         if not settings.metrics_enabled:
             raise HTTPException(status_code=404, detail="Metrics endpoint is disabled.")
+        current_user = resolve_optional_bearer_user(request)
+        if current_user is not None and current_user.role == "DEMO":
+            raise HTTPException(
+                status_code=403,
+                detail="Prometheus metrics are restricted from demo sessions.",
+            )
+        if settings.demo_enabled and not settings.allow_public_metrics_in_demo:
+            if current_user is None:
+                raise HTTPException(
+                    status_code=401,
+                    detail="Metrics access requires administrator authentication while public demo mode is enabled.",
+                    headers={"WWW-Authenticate": "Bearer"},
+                )
+            if getattr(current_user, "role", None) != "ADMIN":
+                raise HTTPException(
+                    status_code=403,
+                    detail="Administrator role is required for metrics access.",
+                )
         payload, content_type = render_prometheus_metrics()
         return Response(content=payload, media_type=content_type)
 

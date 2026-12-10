@@ -15,6 +15,7 @@ from app.services.auth_service import (
     AuthorizationError,
     authorize_workspace_access,
     validate_access_token,
+    validate_stateless_demo_token,
 )
 from app.services.rate_limit_service import (
     RateLimitBackendUnavailable,
@@ -68,6 +69,40 @@ def get_current_user(
             detail=str(exc),
             headers={"WWW-Authenticate": "Bearer"},
         ) from exc
+
+
+def resolve_optional_bearer_user(request: Request) -> AuthenticatedUser | None:
+    """Inspect optional Bearer JWT on a Request without opening a DB connection when omitted."""
+    auth_header = request.headers.get("authorization")
+    if not auth_header:
+        return None
+    scheme, _, token = auth_header.partition(" ")
+    if scheme.lower() != "bearer" or not token.strip():
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid authentication scheme.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    clean_token = token.strip()
+    try:
+        demo_user = validate_stateless_demo_token(clean_token)
+        if demo_user is not None:
+            return demo_user
+    except AuthenticationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=str(exc),
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from exc
+    with connection_scope() as conn:
+        try:
+            return validate_access_token(conn, clean_token)
+        except AuthenticationError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail=str(exc),
+                headers={"WWW-Authenticate": "Bearer"},
+            ) from exc
 
 
 def require_admin(
@@ -233,7 +268,20 @@ def enforce_analysis_rate_limit(
     response: Response,
     current_user: AuthenticatedUser = Depends(get_current_user),
 ) -> None:
-    """Enforce per-user rate limits on CPU-intensive graph, ShadowLeak, and WhatIf analysis."""
+    """Enforce per-user (or per-IP for DEMO sessions) rate limits on CPU-intensive endpoints."""
+    if current_user.role == "DEMO":
+        client_ip = resolve_client_ip(request)
+        _apply_rate_limit(
+            "analysis",
+            subject_key=f"demo:{client_ip}",
+            scope_kind="ip",
+            request=request,
+            response=response,
+            actor_id=current_user.id,
+            actor_role=current_user.role,
+        )
+        return
+
     _apply_rate_limit(
         "analysis",
         subject_key=current_user.id,

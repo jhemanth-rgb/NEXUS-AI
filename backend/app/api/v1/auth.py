@@ -14,6 +14,7 @@ from app.api.v1.deps import (
     map_domain_error,
     require_admin,
 )
+from app.core.config import DEMO_WORKSPACE_IDS, settings
 from app.core.logging_utils import emit_security_audit_event
 from app.models.auth import (
     AdminResetPasswordRequest,
@@ -21,6 +22,7 @@ from app.models.auth import (
     AuthenticatedUser,
     ChangePasswordRequest,
     CreateUserRequest,
+    DemoStatusResponse,
     LoginRequest,
     LogoutResponse,
     PasswordUpdateResponse,
@@ -32,11 +34,13 @@ from app.models.auth import (
 )
 from app.services.auth_service import (
     AuthenticationError,
+    AuthorizationError,
     admin_reset_user_password,
     assign_workspace_member,
     authenticate_user,
     change_own_password,
     create_user_account,
+    issue_demo_token,
     list_user_accounts,
     revoke_session,
     revoke_workspace_member,
@@ -77,6 +81,53 @@ def login(
         ) from exc
 
 
+@router.get(
+    "/demo",
+    response_model=DemoStatusResponse,
+    summary="Check whether public read-only recruiter demo mode is enabled",
+)
+def get_demo_status() -> DemoStatusResponse:
+    enabled = settings.demo_enabled
+    return DemoStatusResponse(
+        enabled=enabled,
+        workspace_ids=sorted(DEMO_WORKSPACE_IDS) if enabled else [],
+        token_ttl_minutes=settings.demo_token_ttl_minutes,
+    )
+
+
+@router.post(
+    "/demo",
+    response_model=TokenResponse,
+    summary="Issue a short-lived, stateless, read-only demo session token",
+)
+def start_demo_session(
+    _: None = Depends(enforce_login_rate_limit),
+) -> TokenResponse:
+    if not settings.demo_enabled:
+        emit_security_audit_event(
+            event_type="auth.demo.disabled",
+            outcome="denied",
+        )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Public demo mode is disabled.",
+        )
+    try:
+        token_res = issue_demo_token()
+    except AuthenticationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=str(exc),
+        ) from exc
+    emit_security_audit_event(
+        event_type="auth.demo.issued",
+        outcome="success",
+        actor_id=token_res.user.id,
+        actor_role=token_res.user.role,
+    )
+    return token_res
+
+
 @router.post(
     "/logout",
     response_model=LogoutResponse,
@@ -86,6 +137,14 @@ def logout(
     current_user: AuthenticatedUser = Depends(get_current_user),
     conn: DbConnection = Depends(get_db),
 ) -> LogoutResponse:
+    if current_user.role == "DEMO":
+        emit_security_audit_event(
+            event_type="auth.demo.logout",
+            outcome="success",
+            actor_id=current_user.id,
+            actor_role=current_user.role,
+        )
+        return LogoutResponse(logged_out=True, message="Demo session cleared.")
     revoke_session(conn, current_user.session_jti)
     emit_security_audit_event(
         event_type="auth.logout",
@@ -216,6 +275,17 @@ def change_password(
     _: None = Depends(enforce_auth_sensitive_rate_limit),
     conn: DbConnection = Depends(get_db),
 ) -> PasswordUpdateResponse:
+    if current_user.role == "DEMO":
+        emit_security_audit_event(
+            event_type="auth.password.demo_denied",
+            outcome="denied",
+            actor_id=current_user.id,
+            actor_role=current_user.role,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Password changes are disabled in read-only demo mode.",
+        )
     try:
         result = change_own_password(conn, current_user, payload)
         emit_security_audit_event(
@@ -227,6 +297,11 @@ def change_password(
             details={"sessions_revoked": result.sessions_revoked},
         )
         return result
+    except AuthorizationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=str(exc),
+        ) from exc
     except AuthenticationError as exc:
         emit_security_audit_event(
             event_type="auth.password.change_failed",

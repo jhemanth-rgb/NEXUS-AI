@@ -27,6 +27,7 @@ from app.services.whatif_engine import (
     clear_whatif_simulation,
     get_active_whatif_simulation,
     get_available_scenarios,
+    preview_whatif_simulation,
     run_whatif_simulation,
 )
 
@@ -71,6 +72,29 @@ def get_active_whatif(
         active=simulation is not None,
         simulation=simulation,
     )
+
+
+@router.post(
+    "/preview",
+    response_model=WhatIfSimulationResponse,
+    summary="Execute a stateless, non-persisting WhatIf counterfactual preview",
+)
+def preview_whatif(
+    workspace_id: str,
+    payload: WhatIfRunRequest,
+    _: AuthenticatedUser = Depends(require_workspace_read),
+    __: None = Depends(enforce_analysis_rate_limit),
+    conn: DbConnection = Depends(get_db),
+) -> WhatIfSimulationResponse:
+    try:
+        return preview_whatif_simulation(
+            conn=conn,
+            workspace_id=workspace_id,
+            scenario_id=payload.scenario_id,
+            target_node_id=payload.target_node_id,
+        )
+    except ValueError as exc:
+        raise map_domain_error(exc) from exc
 
 
 @router.post(

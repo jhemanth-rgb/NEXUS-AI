@@ -51,6 +51,31 @@ WORKSPACE_SEED_CATALOG: Final[tuple[WorkspaceSeedSpec, ...]] = (
     ),
 )
 
+DEMO_WORKSPACE_CATALOG: Final[tuple[WorkspaceSeedSpec, ...]] = (
+    WorkspaceSeedSpec(
+        id="ws-demo-enterprise-mesh",
+        name="Enterprise Copilot Mesh (Demo)",
+        environment="DEMO · SANDBOX · US-EAST",
+        architecture_file=SAMPLE_SYSTEMS_DIR / "enterprise_copilot_mesh.json",
+    ),
+    WorkspaceSeedSpec(
+        id="ws-demo-finops-swarm",
+        name="FinOps Autonomous Swarm (Demo)",
+        environment="DEMO · SANDBOX · EU-CENTRAL",
+        architecture_file=SAMPLE_SYSTEMS_DIR / "finops_autonomous_swarm.json",
+    ),
+    WorkspaceSeedSpec(
+        id="ws-demo-support-rag",
+        name="Customer RAG Pipeline (Demo)",
+        environment="DEMO · SANDBOX · AP-SOUTH",
+        architecture_file=SAMPLE_SYSTEMS_DIR / "customer_rag_pipeline.json",
+    ),
+)
+
+DEMO_WORKSPACE_IDS: Final[frozenset[str]] = frozenset(
+    spec.id for spec in DEMO_WORKSPACE_CATALOG
+)
+
 
 def _parse_bool_env(env_name: str, default: bool) -> bool:
     """Parse boolean environment flags strictly so typos fail loudly at startup."""
@@ -234,6 +259,21 @@ class Settings:
     @property
     def metrics_enabled(self) -> bool:
         return _parse_bool_env("NEXUS_METRICS_ENABLED", True)
+
+    @property
+    def demo_enabled(self) -> bool:
+        """Feature flag for public read-only demo mode (disabled by default)."""
+        return _parse_bool_env("NEXUS_DEMO_ENABLED", False)
+
+    @property
+    def demo_token_ttl_minutes(self) -> int:
+        """Short-lived TTL bound for ephemeral stateless demo tokens."""
+        return _parse_bounded_int("NEXUS_DEMO_TOKEN_TTL_MINUTES", 15, min_value=1, max_value=60)
+
+    @property
+    def allow_public_metrics_in_demo(self) -> bool:
+        """Whether unauthenticated /metrics scraping stays open when public demo mode is enabled."""
+        return _parse_bool_env("NEXUS_DEMO_ALLOW_PUBLIC_METRICS", False)
 
     @property
     def access_token_ttl_minutes(self) -> int:
@@ -556,6 +596,9 @@ class Settings:
             self.environment,
             self.benchmark_results_path,
             self.access_token_ttl_minutes,
+            self.demo_enabled,
+            self.demo_token_ttl_minutes,
+            self.allow_public_metrics_in_demo,
             self.max_arch_nodes,
             self.max_arch_edges,
             self.max_id_length,
