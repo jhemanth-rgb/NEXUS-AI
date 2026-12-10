@@ -23,6 +23,7 @@ interface WhatIfPanelProps {
   isLoading: boolean
   isRunningWhatIf: boolean
   canWriteWorkspace: boolean
+  isDemo?: boolean
   onSelectScenario: (scenarioId: string) => void
   onRunSimulation: () => Promise<void>
   onClearSimulation: () => Promise<void>
@@ -39,6 +40,7 @@ export function WhatIfPanel({
   isLoading,
   isRunningWhatIf,
   canWriteWorkspace,
+  isDemo = false,
   onSelectScenario,
   onRunSimulation,
   onClearSimulation,
@@ -47,6 +49,7 @@ export function WhatIfPanel({
 }: WhatIfPanelProps) {
   const [activeTab, setActiveTab] = useState<SimulationViewTab>('cascade')
 
+  const canSimulate = canWriteWorkspace || isDemo
   const activeScenario =
     scenarios.find((s) => s.id === selectedScenarioId) ??
     activeSimulation?.scenario ??
@@ -86,12 +89,16 @@ export function WhatIfPanel({
             tone={isRunningWhatIf || activeSimulation ? 'critical' : 'cyan'}
             pulse={isRunningWhatIf}
           />
-          {activeSimulation && canWriteWorkspace && (
+          {activeSimulation && canSimulate && (
             <button
               type="button"
               disabled={isRunningWhatIf}
               onClick={() => void onClearSimulation()}
-              title="Clear active WhatIf simulation"
+              title={
+                isDemo
+                  ? 'Clear in-session WhatIf preview'
+                  : 'Clear active WhatIf simulation'
+              }
               className="inline-flex items-center gap-1 rounded border border-[#1E2B52] bg-[#0A1022] px-2 py-0.5 font-mono text-[10px] text-[#AAB6D6] hover:border-[#22E4FF] hover:text-[#22E4FF]"
             >
               <RotateCcw className="h-3 w-3" />
@@ -159,16 +166,22 @@ export function WhatIfPanel({
               <button
                 type="button"
                 onClick={() => void onRunSimulation()}
-                disabled={isRunningWhatIf || !canWriteWorkspace}
+                disabled={isRunningWhatIf || !canSimulate}
                 title={
-                  !canWriteWorkspace
-                    ? 'Read-only VIEWER role cannot execute counterfactual simulations'
-                    : undefined
+                  isDemo
+                    ? 'Run stateless counterfactual WhatIf preview (non-persisting)'
+                    : !canWriteWorkspace
+                      ? 'Read-only VIEWER role cannot execute counterfactual simulations'
+                      : undefined
                 }
                 className="inline-flex items-center gap-1.5 rounded border border-[#22E4FF]/60 bg-[#22E4FF]/15 px-2.5 py-1 font-display text-[10px] font-semibold tracking-[0.1em] text-[#22E4FF] uppercase transition hover:bg-[#22E4FF]/25 disabled:cursor-not-allowed disabled:opacity-45"
               >
                 <Play className="h-3 w-3" />
-                {isRunningWhatIf ? 'Simulating...' : 'Execute WhatIf'}
+                {isRunningWhatIf
+                  ? 'Simulating...'
+                  : isDemo
+                    ? 'Preview WhatIf'
+                    : 'Execute WhatIf'}
               </button>
             </div>
           </div>

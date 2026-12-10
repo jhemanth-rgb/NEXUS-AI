@@ -63,11 +63,14 @@ function NexusAppContent() {
   const {
     authStatus,
     currentUser,
+    isDemoSession,
+    demoStatus,
     authError,
     authNotice,
     isAuthenticating,
     canWriteWorkspace,
     signIn,
+    signInDemo,
     signOut,
     refreshCurrentUser,
     connectionStatus,
@@ -132,7 +135,9 @@ function NexusAppContent() {
         isAuthenticating={isAuthenticating}
         errorMessage={authError}
         noticeMessage={authNotice}
+        demoStatus={demoStatus}
         onLogin={signIn}
+        onExploreDemo={signInDemo}
       />
     )
   }
@@ -140,6 +145,7 @@ function NexusAppContent() {
   return (
     <CommandShell
       currentUser={currentUser}
+      isDemo={isDemoSession}
       canWriteWorkspace={canWriteWorkspace}
       onSignOut={() => {
         void signOut()
@@ -195,6 +201,7 @@ function NexusAppContent() {
                 workspaceId={workspaceId}
                 timeRange={timeRange}
                 canWriteWorkspace={canWriteWorkspace}
+                isDemo={isDemoSession}
                 searchQuery={searchQuery}
                 connectionStatus={connectionStatus}
                 architecture={architecture}
@@ -296,6 +303,7 @@ function NexusAppContent() {
                 workspaces={workspaces}
                 timeRange={timeRange}
                 canWriteWorkspace={canWriteWorkspace}
+                isDemo={isDemoSession}
                 connectionStatus={connectionStatus}
                 architecture={architecture}
                 overview={overview}
@@ -356,6 +364,7 @@ function NexusAppContent() {
                 workspaceId={workspaceId}
                 workspaces={workspaces}
                 canWriteWorkspace={canWriteWorkspace}
+                isDemo={isDemoSession}
                 connectionStatus={connectionStatus}
                 architecture={architecture}
                 overview={overview}

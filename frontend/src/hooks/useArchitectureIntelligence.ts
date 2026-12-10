@@ -5,6 +5,7 @@ import {
   clearStoredAccessToken,
   clearWhatIfSimulation,
   fetchCurrentUser,
+  fetchDemoStatus,
   fetchHealth,
   fetchWhatIfScenarios,
   fetchWorkspaceArchitecture,
@@ -15,10 +16,12 @@ import {
   logoutUser,
   NexusApiError,
   onAuthExpired,
+  previewWhatIfSimulation,
   recordTelemetryEvent,
   runShadowLeakScan,
   runWhatIfSimulation,
   setNodeQuarantine,
+  startDemoSession,
   updateDefenseLayerPolicy,
   updateIncidentStatus,
 } from '../services/nexusApi'
@@ -26,6 +29,7 @@ import type {
   ApiArchitectureAnalysisResponse,
   ApiArchitectureSchema,
   ApiAuthenticatedUser,
+  ApiDemoStatusResponse,
   ApiHealthResponse,
   ApiIncidentStatusUpdateRequest,
   ApiShadowLeakScanResponse,
@@ -36,6 +40,13 @@ import type {
   ApiWorkspaceOverviewResponse,
   ApiWorkspaceSummaryItem,
 } from '../types/architectureApi'
+import {
+  applyDemoPreviewToOverview,
+  DEMO_SESSION_LOGOUT_NOTICE,
+  getDefaultWorkspaceIdForUser,
+  isDemoUser,
+  resolveWhatIfExecutionMode,
+} from '../utils/demoSession'
 
 export type BackendConnectionStatus = 'checking' | 'connected' | 'disconnected'
 export type AuthStatus = 'checking' | 'unauthenticated' | 'authenticated'
@@ -54,6 +65,10 @@ export function useArchitectureIntelligence(initialWorkspaceId = 'ws-enterprise-
   const [authError, setAuthError] = useState<string | null>(null)
   const [authNotice, setAuthNotice] = useState<string | null>(null)
   const [isAuthenticating, setIsAuthenticating] = useState(false)
+  const [demoStatus, setDemoStatus] = useState<ApiDemoStatusResponse | null>(null)
+  const [demoPreviewByWs, setDemoPreviewByWs] = useState<
+    Record<string, ApiWhatIfSimulationResponse | null>
+  >({})
 
   const [connectionStatus, setConnectionStatus] =
     useState<BackendConnectionStatus>('checking')
@@ -97,6 +112,7 @@ export function useArchitectureIntelligence(initialWorkspaceId = 'ws-enterprise-
     setScenarios([])
     setSelectedScenarioId(null)
     setLastAnalysisTimestamp(null)
+    setDemoPreviewByWs({})
   }, [initialWorkspaceId])
 
   const handleApiError = useCallback((err: unknown, fallbackTitle: string) => {
@@ -373,14 +389,39 @@ export function useArchitectureIntelligence(initialWorkspaceId = 'ws-enterprise-
     }
   }, [isScanningShadowLeak, workspaceId, timeRange, loadWorkspaceBundle, handleApiError])
 
+  const canWriteWorkspace =
+    !isDemoUser(currentUser) &&
+    (currentUser?.role === 'ADMIN' ||
+      (workspaceId ? currentUser?.workspace_roles?.[workspaceId] === 'OWNER' : false))
+
+  const isDemoSession = isDemoUser(currentUser)
+
   const executeWhatIf = useCallback(
     async (
       scenarioId?: string,
       targetNodeId?: string,
     ): Promise<ApiWhatIfSimulationResponse | null> => {
       if (isRunningWhatIf) return null
+      const mode = resolveWhatIfExecutionMode(currentUser, canWriteWorkspace)
+      if (mode === 'disabled') return null
+
       setIsRunningWhatIf(true)
       try {
+        if (mode === 'preview') {
+          const sim = await previewWhatIfSimulation(workspaceId, {
+            scenario_id: scenarioId ?? selectedScenarioId,
+            target_node_id: targetNodeId ?? null,
+          })
+          setDemoPreviewByWs((prev) => ({ ...prev, [workspaceId]: sim }))
+          setNotification({
+            id: `whatif-preview-${Date.now()}`,
+            tone: 'info',
+            title: 'WhatIf Preview Computed (SIMULATED · STATELESS)',
+            message: `${sim.scenario.code}: Resilience delta ${sim.delta.resilience_delta >= 0 ? '+' : ''}${sim.delta.resilience_delta}%, Privacy delta ${sim.delta.privacy_exposure_delta >= 0 ? '+' : ''}${sim.delta.privacy_exposure_delta}% (sandbox preview only; nothing saved to database).`,
+          })
+          return sim
+        }
+
         const sim = await runWhatIfSimulation(workspaceId, {
           scenario_id: scenarioId ?? selectedScenarioId,
           target_node_id: targetNodeId ?? null,
@@ -402,6 +443,8 @@ export function useArchitectureIntelligence(initialWorkspaceId = 'ws-enterprise-
     },
     [
       isRunningWhatIf,
+      currentUser,
+      canWriteWorkspace,
       workspaceId,
       selectedScenarioId,
       timeRange,
@@ -411,6 +454,16 @@ export function useArchitectureIntelligence(initialWorkspaceId = 'ws-enterprise-
   )
 
   const resetWhatIf = useCallback(async () => {
+    if (isDemoSession) {
+      setDemoPreviewByWs((prev) => ({ ...prev, [workspaceId]: null }))
+      setNotification({
+        id: `whatif-clr-${Date.now()}`,
+        tone: 'info',
+        title: 'Stateless WhatIf Preview Cleared',
+        message: 'Cleared in-session WhatIf preview overlay (demo workspaces remain unmodified).',
+      })
+      return
+    }
     setIsRunningWhatIf(true)
     try {
       const res = await clearWhatIfSimulation(workspaceId)
@@ -426,7 +479,7 @@ export function useArchitectureIntelligence(initialWorkspaceId = 'ws-enterprise-
     } finally {
       setIsRunningWhatIf(false)
     }
-  }, [workspaceId, timeRange, loadWorkspaceBundle, handleApiError])
+  }, [isDemoSession, workspaceId, timeRange, loadWorkspaceBundle, handleApiError])
 
   const submitTelemetryEvent = useCallback(
     async (payload: ApiTelemetryEventRequest): Promise<boolean> => {
@@ -462,11 +515,12 @@ export function useArchitectureIntelligence(initialWorkspaceId = 'ws-enterprise-
       setAuthNotice(null)
       try {
         const tokenRes = await loginUser(email, password)
+        const targetWs = getDefaultWorkspaceIdForUser(tokenRes.user, initialWorkspaceId)
         setCurrentUser(tokenRes.user)
         setAuthStatus('authenticated')
-        setWorkspaceId(initialWorkspaceId)
+        setWorkspaceId(targetWs)
         setNotification(null)
-        await loadWorkspaceBundle(initialWorkspaceId, timeRange)
+        await loadWorkspaceBundle(targetWs, timeRange)
       } catch (err) {
         clearStoredAccessToken()
         setCurrentUser(null)
@@ -483,9 +537,43 @@ export function useArchitectureIntelligence(initialWorkspaceId = 'ws-enterprise-
     [initialWorkspaceId, timeRange, loadWorkspaceBundle],
   )
 
+  const signInDemo = useCallback(async () => {
+    setIsAuthenticating(true)
+    setAuthError(null)
+    setAuthNotice(null)
+    try {
+      const tokenRes = await startDemoSession()
+      if (!isDemoUser(tokenRes.user)) {
+        clearStoredAccessToken()
+        setCurrentUser(null)
+        setAuthStatus('unauthenticated')
+        setAuthError('Received unexpected principal role from public demo endpoint.')
+        return
+      }
+      const targetWs = getDefaultWorkspaceIdForUser(tokenRes.user, initialWorkspaceId)
+      setCurrentUser(tokenRes.user)
+      setAuthStatus('authenticated')
+      setWorkspaceId(targetWs)
+      setNotification(null)
+      await loadWorkspaceBundle(targetWs, timeRange)
+    } catch (err) {
+      clearStoredAccessToken()
+      setCurrentUser(null)
+      setAuthStatus('unauthenticated')
+      const message =
+        err instanceof NexusApiError
+          ? err.message
+          : 'Unable to launch Public Demo session. Check backend connectivity.'
+      setAuthError(message)
+    } finally {
+      setIsAuthenticating(false)
+    }
+  }, [initialWorkspaceId, timeRange, loadWorkspaceBundle])
+
   const signOut = useCallback(
     async (noticeReason?: string, skipServerLogout = false) => {
       loadAbortRef.current?.abort()
+      const wasDemo = isDemoUser(currentUser)
       try {
         if (skipServerLogout) {
           clearStoredAccessToken()
@@ -499,11 +587,13 @@ export function useArchitectureIntelligence(initialWorkspaceId = 'ws-enterprise-
         setCurrentUser(null)
         setAuthStatus('unauthenticated')
         setAuthError(null)
-        setAuthNotice(noticeReason ?? null)
+        setAuthNotice(
+          noticeReason ?? (wasDemo ? DEMO_SESSION_LOGOUT_NOTICE : null),
+        )
         setNotification(null)
       }
     },
-    [clearCachedWorkspaceState],
+    [clearCachedWorkspaceState, currentUser],
   )
 
   const refreshCurrentUser = useCallback(async () => {
@@ -540,9 +630,11 @@ export function useArchitectureIntelligence(initialWorkspaceId = 'ws-enterprise-
       try {
         const user = await fetchCurrentUser()
         if (cancelled) return
+        const targetWs = getDefaultWorkspaceIdForUser(user, initialWorkspaceId)
         setCurrentUser(user)
         setAuthStatus('authenticated')
-        await loadWorkspaceBundle(initialWorkspaceId, '24H')
+        setWorkspaceId(targetWs)
+        await loadWorkspaceBundle(targetWs, '24H')
       } catch (err) {
         if (cancelled) return
         clearStoredAccessToken()
@@ -561,18 +653,40 @@ export function useArchitectureIntelligence(initialWorkspaceId = 'ws-enterprise-
     }
   }, [loadWorkspaceBundle, initialWorkspaceId])
 
-  const canWriteWorkspace =
-    currentUser?.role === 'ADMIN' ||
-    (workspaceId ? currentUser?.workspace_roles?.[workspaceId] === 'OWNER' : false)
+  useEffect(() => {
+    if (authStatus !== 'unauthenticated') return
+    const controller = new AbortController()
+    fetchDemoStatus(controller.signal)
+      .then((res) => {
+        if (!controller.signal.aborted) {
+          setDemoStatus(res)
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setDemoStatus(null)
+        }
+      })
+    return () => controller.abort()
+  }, [authStatus])
+
+  const effectiveOverview = applyDemoPreviewToOverview(
+    overview,
+    demoPreviewByWs[workspaceId],
+    isDemoSession,
+  )
 
   return {
     authStatus,
     currentUser,
+    isDemoSession,
+    demoStatus,
     authError,
     authNotice,
     isAuthenticating,
     canWriteWorkspace,
     signIn,
+    signInDemo,
     signOut,
     refreshCurrentUser,
     connectionStatus,
@@ -581,7 +695,7 @@ export function useArchitectureIntelligence(initialWorkspaceId = 'ws-enterprise-
     workspaceId,
     timeRange,
     architecture,
-    overview,
+    overview: effectiveOverview,
     savedAnalysis,
     scenarios,
     selectedScenarioId,

@@ -18,6 +18,7 @@ import { TopNav } from './TopNav'
 
 interface CommandShellProps {
   currentUser: ApiAuthenticatedUser | null
+  isDemo?: boolean
   canWriteWorkspace: boolean
   onSignOut: () => void
   pageTitle: string
@@ -48,6 +49,7 @@ interface CommandShellProps {
 
 export function CommandShell({
   currentUser,
+  isDemo = false,
   canWriteWorkspace,
   onSignOut,
   pageTitle,
@@ -75,19 +77,30 @@ export function CommandShell({
   onDismissNotification,
   children,
 }: CommandShellProps) {
-  const [sidebarExpanded, setSidebarExpanded] = useState(true)
+  const [sidebarExpanded, setSidebarExpanded] = useState<boolean>(() =>
+    typeof window === 'undefined' ? true : window.innerWidth >= 768,
+  )
 
   return (
     <div className="nexus-grid-bg flex min-h-screen w-full overflow-x-hidden text-[#EAF0FF]">
+      {sidebarExpanded && (
+        <button
+          type="button"
+          aria-label="Close navigation drawer"
+          onClick={() => setSidebarExpanded(false)}
+          className="fixed inset-0 z-30 bg-[#02050D]/70 backdrop-blur-[2px] md:hidden"
+        />
+      )}
       <Sidebar
         expanded={sidebarExpanded}
         onToggleExpand={() => setSidebarExpanded((prev) => !prev)}
         simulationActive={isRunningWhatIf || activeSimulation !== null}
       />
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col overflow-x-hidden">
         <TopNav
           currentUser={currentUser}
+          isDemo={isDemo}
           canWriteWorkspace={canWriteWorkspace}
           onSignOut={onSignOut}
           pageTitle={pageTitle}
@@ -150,6 +163,29 @@ export function CommandShell({
           </div>
         </div>
 
+        {isDemo && (
+          <div
+            role="status"
+            className="no-print flex flex-wrap items-center justify-between gap-2.5 border-b border-[#8B5CF6]/40 bg-gradient-to-r from-[#130C29]/95 via-[#0B122A]/95 to-[#091827]/95 px-4 py-1.5 text-[11px] sm:flex-nowrap lg:px-6"
+          >
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+              <span className="shrink-0 rounded border border-[#8B5CF6]/70 bg-[#8B5CF6]/20 px-1.5 py-0.5 font-mono text-[9.5px] font-bold tracking-[0.08em] text-[#E9D5FF] uppercase">
+                PUBLIC DEMO MODE · READ-ONLY
+              </span>
+              <span className="text-[#D8E2FA]">
+                Exploring isolated synthetic demo workspaces (<code>ws-demo-*</code>). Persistent writes, admin user controls, password rotation, and diagnostics are disabled; WhatIf runs execute as stateless in-session previews.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={onSignOut}
+              className="shrink-0 rounded border border-[#8B5CF6]/55 bg-[#8B5CF6]/15 px-2.5 py-0.5 font-mono text-[10px] text-[#E9D5FF] transition hover:bg-[#8B5CF6]/25"
+            >
+              Exit Demo
+            </button>
+          </div>
+        )}
+
         {/* Operation Feedback / Error Notification Banner */}
         <AnimatePresence>
           {notification && (
@@ -206,7 +242,7 @@ export function CommandShell({
           )}
         </AnimatePresence>
 
-        <main className="flex-1 px-4 py-4 lg:px-6 lg:py-5">{children}</main>
+        <main className="min-w-0 flex-1 px-3 py-3 sm:px-4 sm:py-4 lg:px-6 lg:py-5">{children}</main>
       </div>
     </div>
   )

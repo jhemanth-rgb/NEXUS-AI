@@ -37,8 +37,8 @@ import type {
   ApiAuthenticatedUser,
   ApiHealthResponse,
   ApiMetricsEndpointStatus,
+  ApiPersistentUserRole,
   ApiReadinessResponse,
-  ApiUserRole,
   ApiUserSummary,
   ApiWorkspaceMembershipRole,
   ApiWorkspaceOverviewResponse,
@@ -119,7 +119,7 @@ export function SettingsPage({
   const [createEmail, setCreateEmail] = useState('')
   const [createName, setCreateName] = useState('')
   const [createPassword, setCreatePassword] = useState('')
-  const [createRole, setCreateRole] = useState<ApiUserRole>('VIEWER')
+  const [createRole, setCreateRole] = useState<ApiPersistentUserRole>('VIEWER')
   const [creatingUser, setCreatingUser] = useState(false)
 
   // Per-user mutations
@@ -172,6 +172,7 @@ export function SettingsPage({
   }, [capabilities.isAdmin])
 
   const runSystemProbes = useCallback(async () => {
+    if (!capabilities.canViewDiagnostics) return
     setProbingHealth(true)
     setReadinessError(null)
     setMetricsStatus('checking')
@@ -196,7 +197,7 @@ export function SettingsPage({
     } finally {
       setProbingHealth(false)
     }
-  }, [])
+  }, [capabilities.canViewDiagnostics])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -216,29 +217,31 @@ export function SettingsPage({
         })
     }
 
-    Promise.allSettled([
-      fetchHealth(controller.signal),
-      fetchReadiness(controller.signal),
-      fetchMetricsEndpointStatus(controller.signal),
-    ]).then(([hRes, rRes, mRes]) => {
-      if (controller.signal.aborted) return
-      if (hRes.status === 'fulfilled') setProbedHealth(hRes.value)
-      if (rRes.status === 'fulfilled') {
-        setReadinessPayload(rRes.value)
-        setReadinessError(null)
-      } else {
-        setReadinessPayload(null)
-        setReadinessError(
-          rRes.reason instanceof Error
-            ? rRes.reason.message
-            : 'Unable to contact readiness endpoint.',
-        )
-      }
-      setMetricsStatus(mRes.status === 'fulfilled' ? mRes.value : 'unavailable')
-    })
+    if (capabilities.canViewDiagnostics) {
+      Promise.allSettled([
+        fetchHealth(controller.signal),
+        fetchReadiness(controller.signal),
+        fetchMetricsEndpointStatus(controller.signal),
+      ]).then(([hRes, rRes, mRes]) => {
+        if (controller.signal.aborted) return
+        if (hRes.status === 'fulfilled') setProbedHealth(hRes.value)
+        if (rRes.status === 'fulfilled') {
+          setReadinessPayload(rRes.value)
+          setReadinessError(null)
+        } else {
+          setReadinessPayload(null)
+          setReadinessError(
+            rRes.reason instanceof Error
+              ? rRes.reason.message
+              : 'Unable to contact readiness endpoint.',
+          )
+        }
+        setMetricsStatus(mRes.status === 'fulfilled' ? mRes.value : 'unavailable')
+      })
+    }
 
     return () => controller.abort()
-  }, [capabilities.isAdmin])
+  }, [capabilities.isAdmin, capabilities.canViewDiagnostics])
 
   const filteredUsers = useMemo(() => {
     const q = userSearch.trim().toLowerCase()
@@ -364,7 +367,7 @@ export function SettingsPage({
     }
   }
 
-  const handleChangeUserRole = async (target: ApiUserSummary, nextRole: ApiUserRole) => {
+  const handleChangeUserRole = async (target: ApiUserSummary, nextRole: ApiPersistentUserRole) => {
     if (!capabilities.isAdmin || target.role === nextRole) return
     setMutatingUserId(target.id)
     setAdminBanner(null)
@@ -486,19 +489,67 @@ export function SettingsPage({
     })
   }, [currentUser?.workspace_roles, workspaces, capabilities.isAdmin])
 
+  const effectiveTab: SettingsTab =
+    capabilities.isDemo && (activeTab === 'users' || activeTab === 'system')
+      ? 'profile'
+      : activeTab
+
+  const availableTabs = useMemo(
+    () =>
+      (
+        [
+          { id: 'profile', label: '1. Account & Profile', icon: Shield },
+          ...(!capabilities.isDemo
+            ? [
+                {
+                  id: 'users' as const,
+                  label: capabilities.isAdmin
+                    ? `2. User Management (${adminUsers.length})`
+                    : '2. User Management (Admin Only)',
+                  icon: Users,
+                },
+              ]
+            : []),
+          { id: 'workspaces', label: '3. Workspace Access', icon: Building2 },
+          { id: 'sessions', label: '4. Sessions & Security', icon: KeyRound },
+          ...(capabilities.canViewDiagnostics
+            ? [{ id: 'system' as const, label: '5. System & Health', icon: Server }]
+            : []),
+          { id: 'audit', label: '6. Audit & Activity', icon: Activity },
+        ] as const
+      ),
+    [capabilities.isDemo, capabilities.isAdmin, capabilities.canViewDiagnostics, adminUsers.length],
+  )
+
   return (
     <div className="space-y-4 pb-6">
       {/* Header Banner */}
       <CyberPanel
-        title="Platform Settings & RBAC Administration"
-        subtitle={`Authenticated operator controls, access governance, session security, and live dependency readiness`}
+        title={capabilities.isDemo ? 'Demo Sandbox Settings & Scope' : 'Platform Settings & RBAC Administration'}
+        subtitle={
+          capabilities.isDemo
+            ? 'Public Demo Mode session metadata, isolated sandbox workspaces, and read-only enforcement'
+            : 'Authenticated operator controls, access governance, session security, and live dependency readiness'
+        }
         badge={capabilities.globalRole}
-        accent="cyan"
+        accent={capabilities.isDemo ? 'violet' : 'cyan'}
         headerAction={
           <div className="flex max-w-full flex-wrap items-center gap-2">
             <StatusPill
-              label={currentUser?.is_active ? 'ACCOUNT ACTIVE' : 'INACTIVE'}
-              tone={currentUser?.is_active ? 'emerald' : 'critical'}
+              label={
+                capabilities.isDemo
+                  ? 'DEMO SANDBOX'
+                  : currentUser?.is_active
+                    ? 'ACCOUNT ACTIVE'
+                    : 'INACTIVE'
+              }
+              tone={
+                capabilities.isDemo
+                  ? 'violet'
+                  : currentUser?.is_active
+                    ? 'emerald'
+                    : 'critical'
+              }
             />
             <StatusPill
               label={capabilities.canWriteActiveWorkspace ? 'WORKSPACE WRITE ENABLED' : 'READ-ONLY SCOPE'}
@@ -516,24 +567,9 @@ export function SettingsPage({
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            {(
-              [
-                { id: 'profile', label: '1. Account & Profile', icon: Shield },
-                {
-                  id: 'users',
-                  label: capabilities.isAdmin
-                    ? `2. User Management (${adminUsers.length})`
-                    : '2. User Management (Admin Only)',
-                  icon: Users,
-                },
-                { id: 'workspaces', label: '3. Workspace Access', icon: Building2 },
-                { id: 'sessions', label: '4. Sessions & Security', icon: KeyRound },
-                { id: 'system', label: '5. System & Health', icon: Server },
-                { id: 'audit', label: '6. Audit & Activity', icon: Activity },
-              ] as const
-            ).map((tab) => {
+            {availableTabs.map((tab) => {
               const Icon = tab.icon
-              const active = activeTab === tab.id
+              const active = effectiveTab === tab.id
               return (
                 <button
                   key={tab.id}
@@ -559,12 +595,12 @@ export function SettingsPage({
       </CyberPanel>
 
       {/* Section 1: Account & Profile */}
-      {activeTab === 'profile' && (
+      {effectiveTab === 'profile' && (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <CyberPanel
-            title="Account Identity & Role Profile"
+            title={capabilities.isDemo ? 'Demo Principal Profile' : 'Account Identity & Role Profile'}
             subtitle="Authenticated caller profile retrieved from GET /api/v1/auth/me"
-            badge="AUTHENTICATED"
+            badge={capabilities.isDemo ? 'READ-ONLY DEMO' : 'AUTHENTICATED'}
             accent="cyan"
           >
             {!currentUser ? (
@@ -579,7 +615,9 @@ export function SettingsPage({
                     </div>
                   </div>
                   <div className="rounded border border-[#1E2B52] bg-[#0A1022]/85 p-2.5">
-                    <div className="text-[9px] text-[#7C8DB5]">EMAIL ADDRESS</div>
+                    <div className="text-[9px] text-[#7C8DB5]">
+                      {capabilities.isDemo ? 'SANDBOX PRINCIPAL' : 'EMAIL ADDRESS'}
+                    </div>
                     <div className="mt-1 truncate text-sm font-semibold text-[#22E4FF]">
                       {currentUser.email}
                     </div>
@@ -594,7 +632,9 @@ export function SettingsPage({
                             ? 'cyan'
                             : currentUser.role === 'OWNER'
                               ? 'emerald'
-                              : 'neutral'
+                              : currentUser.role === 'DEMO'
+                                ? 'violet'
+                                : 'neutral'
                         }
                       />
                     </div>
@@ -615,20 +655,45 @@ export function SettingsPage({
                   <strong className="font-mono text-[10px] text-[#EAF0FF]">
                     Profile Editing Boundary:{' '}
                   </strong>
-                  Display name and email attributes are immutable via the API (
-                  <code>PATCH /api/v1/auth/me</code> is intentionally not exposed). Only credential
-                  rotation is supported as a self-service account update.
+                  {capabilities.isDemo
+                    ? 'Demo sessions represent a synthetic unprovisioned sandbox principal without password rotation or persistent account settings.'
+                    : 'Display name and email attributes are immutable via the API (PATCH /api/v1/auth/me is intentionally not exposed). Only credential rotation is supported as a self-service account update.'}
                 </div>
               </div>
             )}
           </CyberPanel>
 
-          <CyberPanel
-            title="Self-Service Password Rotation"
-            subtitle="Rotate your account credentials via POST /api/v1/auth/change-password"
-            badge="SECURITY"
-            accent="blue"
-          >
+          {capabilities.isDemo ? (
+            <CyberPanel
+              title="Public Demo Security Boundaries"
+              subtitle="Backend-enforced isolation for public recruiter evaluation"
+              badge="RESTRICTED"
+              accent="violet"
+            >
+              <div className="space-y-3 text-xs text-[#AAB6D6]">
+                <div className="flex items-start gap-2.5 rounded-lg border border-[#8B5CF6]/45 bg-[#130C28]/70 p-3 text-[#E9D5FF]">
+                  <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#C4B5FD]" />
+                  <div>
+                    <div className="font-display text-xs font-semibold uppercase">
+                      Administrative &amp; Credential Controls Hidden
+                    </div>
+                    <p className="mt-1 text-[11px] text-[#D8B4FE]/90">
+                      Password rotation, user provisioning, membership grants, persistent incident triage, and internal database/Redis/metrics diagnostics are hidden in Demo Mode and blocked on the backend with HTTP 403.
+                    </p>
+                  </div>
+                </div>
+                <div className="rounded border border-[#1E2B52] bg-[#070D1D] p-3 font-mono text-[10.5px]">
+                  Available in Demo Mode: inspect <code>ws-demo-*</code> architectures, telemetry, ShadowLeak findings, Risk Matrices, Reports, Research Lab benchmarks, and stateless WhatIf Previews (<code>POST /whatif/preview</code>).
+                </div>
+              </div>
+            </CyberPanel>
+          ) : (
+            <CyberPanel
+              title="Self-Service Password Rotation"
+              subtitle="Rotate your account credentials via POST /api/v1/auth/change-password"
+              badge="SECURITY"
+              accent="blue"
+            >
             <form onSubmit={(e) => void handleChangeOwnPassword(e)} className="space-y-3 text-xs">
               <div>
                 <label
@@ -711,11 +776,12 @@ export function SettingsPage({
               </button>
             </form>
           </CyberPanel>
+          )}
         </div>
       )}
 
       {/* Section 2: User & Access Management (ADMIN ONLY) */}
-      {activeTab === 'users' && (
+      {effectiveTab === 'users' && !capabilities.isDemo && (
         <CyberPanel
           title="User & Access Management"
           subtitle="Provision accounts, update lifecycle status/roles, and reset credentials (ADMIN only)"
@@ -812,7 +878,7 @@ export function SettingsPage({
                   <select
                     aria-label="New user role"
                     value={createRole}
-                    onChange={(e) => setCreateRole(e.target.value as ApiUserRole)}
+                    onChange={(e) => setCreateRole(e.target.value as ApiPersistentUserRole)}
                     className="rounded border border-[#1E2B52] bg-[#0A1022] px-2.5 py-1.5 font-mono text-xs text-[#EAF0FF] focus:border-[#22E4FF] focus:outline-none"
                   >
                     <option value="VIEWER">VIEWER (Read-Only)</option>
@@ -911,7 +977,7 @@ export function SettingsPage({
                             value={user.role}
                             disabled={busy || !safeguards.canChangeRole}
                             onChange={(e) =>
-                              void handleChangeUserRole(user, e.target.value as ApiUserRole)
+                              void handleChangeUserRole(user, e.target.value as ApiPersistentUserRole)
                             }
                             className="rounded border border-[#1E2B52] bg-[#060B18] px-2 py-1 font-mono text-[10.5px] text-[#EAF0FF] disabled:opacity-50"
                           >
@@ -990,7 +1056,7 @@ export function SettingsPage({
       )}
 
       {/* Section 3: Workspace Access */}
-      {activeTab === 'workspaces' && (
+      {effectiveTab === 'workspaces' && (
         <div className="space-y-4">
           <CyberPanel
             title="Caller Workspace Access & RBAC Boundaries"
@@ -1065,6 +1131,7 @@ export function SettingsPage({
             </div>
           </CyberPanel>
 
+          {!capabilities.isDemo && (
           <CyberPanel
             title="Workspace Membership Assignments"
             subtitle="PUT / DELETE /api/v1/auth/workspaces/{workspace_id}/members/{user_id} (ADMIN only)"
@@ -1184,15 +1251,16 @@ export function SettingsPage({
               </div>
             )}
           </CyberPanel>
+          )}
         </div>
       )}
 
       {/* Section 4: Sessions & Security */}
-      {activeTab === 'sessions' && (
+      {effectiveTab === 'sessions' && (
         <CyberPanel
-          title="Active Session & Token Security"
-          subtitle="Current session claims, revocation controls, and secret-exposure boundaries"
-          badge="SESSION HARDENED"
+          title={capabilities.isDemo ? 'Demo Sandbox Session Security' : 'Active Session & Token Security'}
+          subtitle="Current session claims, logout behavior, and secret-exposure boundaries"
+          badge={capabilities.isDemo ? 'STATELESS DEMO' : 'SESSION HARDENED'}
           accent="violet"
         >
           <div className="space-y-4 text-xs">
@@ -1215,10 +1283,20 @@ export function SettingsPage({
               </div>
               <div className="rounded border border-[#1E2B52] bg-[#0A1022]/85 p-3">
                 <div className="text-[9px] text-[#7C8DB5]">SERVER REVOCATION SUPPORT</div>
-                <div className="mt-1 text-sm font-bold text-[#22E4FF]">DB-Backed Blocklist</div>
+                <div className="mt-1 text-sm font-bold text-[#22E4FF]">
+                  {capabilities.isDemo ? 'Stateless Short-Lived TTL' : 'DB-Backed Blocklist'}
+                </div>
                 <div className="mt-0.5 text-[9.5px] text-[#AAB6D6]">
-                  <code>POST /auth/logout</code> invalidates current session; password change revokes
-                  all sessions.
+                  {capabilities.isDemo ? (
+                    <>
+                      Public demo tokens are stateless and expire automatically by server TTL; signing out clears the local browser token immediately.
+                    </>
+                  ) : (
+                    <>
+                      <code>POST /auth/logout</code> invalidates current session; password change revokes
+                      all sessions.
+                    </>
+                  )}
                 </div>
               </div>
             </div>
@@ -1226,20 +1304,24 @@ export function SettingsPage({
             <div className="flex flex-wrap items-center gap-3">
               <button
                 type="button"
-                onClick={() => void onSignOut('Session terminated cleanly by operator.')}
+                onClick={() => void onSignOut()}
                 className="inline-flex items-center gap-1.5 rounded border border-[#FF4D6A]/55 bg-[#FF4D6A]/15 px-3 py-1.5 font-display text-xs font-semibold text-[#FF8FA3] uppercase hover:bg-[#FF4D6A]/25"
               >
                 <LogOut className="h-3.5 w-3.5" />
-                Revoke Current Session (Sign Out)
+                {capabilities.isDemo
+                  ? 'Exit Demo & Clear Local Session'
+                  : 'Revoke Current Session (Sign Out)'}
               </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('profile')}
-                className="inline-flex items-center gap-1.5 rounded border border-[#22E4FF]/55 bg-[#22E4FF]/12 px-3 py-1.5 font-display text-xs font-semibold text-[#22E4FF] uppercase hover:bg-[#22E4FF]/22"
-              >
-                <KeyRound className="h-3.5 w-3.5" />
-                Rotate Password (Revoke All Sessions)
-              </button>
+              {capabilities.canRotateOwnPassword && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('profile')}
+                  className="inline-flex items-center gap-1.5 rounded border border-[#22E4FF]/55 bg-[#22E4FF]/12 px-3 py-1.5 font-display text-xs font-semibold text-[#22E4FF] uppercase hover:bg-[#22E4FF]/22"
+                >
+                  <KeyRound className="h-3.5 w-3.5" />
+                  Rotate Password (Revoke All Sessions)
+                </button>
+              )}
             </div>
 
             <div className="rounded border border-[#1E2B52] bg-[#070D1D] p-3 text-[11px] text-[#AAB6D6]">
@@ -1256,7 +1338,7 @@ export function SettingsPage({
       )}
 
       {/* Section 5: System Configuration & Health */}
-      {activeTab === 'system' && (
+      {effectiveTab === 'system' && capabilities.canViewDiagnostics && (
         <CyberPanel
           title="System Configuration & Dependency Readiness"
           subtitle={`Live checks against /api/v1/health, /api/v1/health/ready, and /metrics (${API_BASE_URL})`}
@@ -1329,7 +1411,7 @@ export function SettingsPage({
       )}
 
       {/* Section 6: Audit & Activity */}
-      {activeTab === 'audit' && (
+      {effectiveTab === 'audit' && (
         <CyberPanel
           title="Security Audit Log & Workspace Activity"
           subtitle="Honest boundary between server log streams and authorized workspace incident records"

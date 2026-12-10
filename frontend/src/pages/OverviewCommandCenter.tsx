@@ -35,6 +35,7 @@ interface OverviewCommandCenterProps {
   workspaceId: string
   timeRange: ApiTimeRange
   canWriteWorkspace: boolean
+  isDemo?: boolean
   searchQuery: string
   connectionStatus: BackendConnectionStatus
   architecture: ApiArchitectureSchema | null
@@ -73,6 +74,7 @@ export function OverviewCommandCenter({
   workspaceId,
   timeRange,
   canWriteWorkspace,
+  isDemo = false,
   searchQuery,
   connectionStatus,
   architecture,
@@ -418,6 +420,7 @@ export function OverviewCommandCenter({
         isScanningShadowLeak={isScanningShadowLeak}
         isRunningWhatIf={isRunningWhatIf}
         canWriteWorkspace={canWriteWorkspace}
+        isDemo={isDemo}
         onRunShadowLeakScan={onRunShadowLeakScan}
         onSelectScenario={onSelectScenario}
         onRunSimulation={onRunSimulation}

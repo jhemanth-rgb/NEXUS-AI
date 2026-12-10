@@ -524,8 +524,15 @@ export interface ApiWorkspaceOverviewResponse {
   active_simulation: ApiWhatIfSimulationResponse | null
 }
 
-export type ApiUserRole = 'ADMIN' | 'OWNER' | 'VIEWER'
+export type ApiPersistentUserRole = 'ADMIN' | 'OWNER' | 'VIEWER'
+export type ApiUserRole = ApiPersistentUserRole | 'DEMO'
 export type ApiWorkspaceMembershipRole = 'OWNER' | 'VIEWER'
+
+export interface ApiDemoStatusResponse {
+  enabled: boolean
+  workspace_ids: string[]
+  token_ttl_minutes: number
+}
 
 export interface ApiAuthenticatedUser {
   id: string
@@ -576,12 +583,12 @@ export interface ApiCreateUserRequest {
   email: string
   display_name: string
   password: string
-  role: ApiUserRole
+  role: ApiPersistentUserRole
 }
 
 export interface ApiAdminUpdateUserRequest {
   is_active?: boolean
-  role?: ApiUserRole
+  role?: ApiPersistentUserRole
 }
 
 export interface ApiAdminResetPasswordRequest {
@@ -611,4 +618,4 @@ export interface ApiWorkspaceMembershipResponse {
   created_at: string
 }
 
-export type ApiMetricsEndpointStatus = 'active' | 'disabled' | 'unavailable'
+export type ApiMetricsEndpointStatus = 'active' | 'restricted' | 'disabled' | 'unavailable'

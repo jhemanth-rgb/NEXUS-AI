@@ -1,22 +1,28 @@
-import { AlertTriangle, CheckCircle2, Lock, ShieldCheck } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Compass, Lock, ShieldCheck } from 'lucide-react'
 import type { FormEvent } from 'react'
 import { useState } from 'react'
+import type { ApiDemoStatusResponse } from '../../types/architectureApi'
 
 interface LoginScreenProps {
   isAuthenticating: boolean
   errorMessage: string | null
   noticeMessage?: string | null
+  demoStatus?: ApiDemoStatusResponse | null
   onLogin: (email: string, password: string) => Promise<void>
+  onExploreDemo?: () => Promise<void>
 }
 
 export function LoginScreen({
   isAuthenticating,
   errorMessage,
   noticeMessage = null,
+  demoStatus = null,
   onLogin,
+  onExploreDemo,
 }: LoginScreenProps) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const demoExplicitlyDisabled = demoStatus !== null && !demoStatus.enabled
 
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -117,7 +123,55 @@ export function LoginScreen({
           </button>
         </form>
 
-        <div className="mt-6 border-t border-[#1E2B52]/80 pt-3 font-mono text-[10px] leading-relaxed text-[#AAB6D6]/75">
+        {onExploreDemo && (
+          <div className="mt-5 rounded-lg border border-[#8B5CF6]/45 bg-gradient-to-br from-[#0F1730]/95 via-[#0B1023]/95 to-[#170F2D]/95 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-display text-xs font-semibold tracking-[0.08em] text-[#EAF0FF] uppercase">
+                Recruiter &amp; Evaluator Access
+              </span>
+              <span
+                className={`rounded border px-1.5 py-0.5 font-mono text-[9px] font-semibold tracking-[0.08em] uppercase ${
+                  demoExplicitlyDisabled
+                    ? 'border-[#1E2B52] bg-[#0A1022] text-[#AAB6D6]/80'
+                    : 'border-[#8B5CF6]/60 bg-[#8B5CF6]/18 text-[#DDD6FE]'
+                }`}
+              >
+                READ-ONLY SANDBOX
+              </span>
+            </div>
+
+            <p className="mt-1.5 text-[11px] leading-relaxed text-[#AAB6D6]">
+              Explore isolated synthetic AI multi-agent workspaces with live backend structural intelligence and stateless WhatIf previews — no account required.
+            </p>
+
+            {demoExplicitlyDisabled ? (
+              <div className="mt-3 rounded border border-[#1E2B52] bg-[#060B18]/90 px-3 py-2 font-mono text-[10.5px] text-[#AAB6D6]/85">
+                Public demo mode is currently disabled on this deployment. Sign in above with operator credentials.
+              </div>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  disabled={isAuthenticating}
+                  onClick={() => {
+                    void onExploreDemo()
+                  }}
+                  className="mt-3 flex w-full items-center justify-center gap-2 rounded-md border border-[#8B5CF6]/70 bg-gradient-to-r from-[#2F6BFF]/30 via-[#8B5CF6]/30 to-[#C026D3]/25 px-4 py-2.5 font-display text-xs font-semibold tracking-[0.12em] text-[#F5D0FE] uppercase shadow-[0_0_18px_rgba(139,92,246,0.22)] transition hover:border-[#C026D3] hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Compass className="h-3.5 w-3.5 text-[#22E4FF]" />
+                  {isAuthenticating ? 'Opening Demo Sandbox...' : 'Explore Demo'}
+                </button>
+                <div className="mt-2 font-mono text-[9.5px] text-[#AAB6D6]/80">
+                  {demoStatus?.enabled
+                    ? `Active sandbox: ${demoStatus.workspace_ids.length} synthetic workspaces · ${demoStatus.token_ttl_minutes}m stateless read-only session.`
+                    : 'Short-lived stateless session · synthetic data only · zero persistent edits.'}
+                </div>
+              </>
+            )}
+          </div>
+        )}
+
+        <div className="mt-5 border-t border-[#1E2B52]/80 pt-3 font-mono text-[10px] leading-relaxed text-[#AAB6D6]/75">
           Self-registration is disabled. Contact an administrator or run the bootstrap utility to provision operator accounts.
         </div>
       </div>

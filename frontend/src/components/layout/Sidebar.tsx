@@ -43,9 +43,14 @@ export function Sidebar({
 }: SidebarProps) {
   return (
     <motion.aside
+      initial={false}
       animate={{ width: expanded ? 248 : 76 }}
       transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-      className="sticky top-0 z-30 flex h-screen shrink-0 flex-col border-r border-[#1E2B52]/90 bg-[#050914]/95 backdrop-blur-xl select-none"
+      className={`top-0 flex h-screen shrink-0 flex-col border-r border-[#1E2B52]/90 bg-[#050914]/95 backdrop-blur-xl select-none ${
+        expanded
+          ? 'fixed inset-y-0 left-0 z-40 shadow-[0_0_40px_rgba(0,0,0,0.85)] md:sticky md:shadow-none'
+          : 'sticky z-30'
+      }`}
     >
       {/* Subtle right edge neon trace */}
       <div

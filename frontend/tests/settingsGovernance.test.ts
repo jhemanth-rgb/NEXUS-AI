@@ -70,9 +70,38 @@ test('getRoleCapabilities enforces ADMIN, OWNER, and VIEWER workspace boundaries
   assert.equal(ownerReadCap.canWriteActiveWorkspace, false)
 
   const viewerCap = getRoleCapabilities(VIEWER_USER, 'ws-enterprise-mesh')
+  assert.equal(viewerCap.isDemo, false)
   assert.equal(viewerCap.canWriteActiveWorkspace, false)
   assert.equal(viewerCap.canManageUsers, false)
+  assert.equal(viewerCap.canRotateOwnPassword, true)
+  assert.equal(viewerCap.canViewDiagnostics, true)
   assert.equal(viewerCap.assignedWorkspaceCount, 1)
+
+  const demoCap = getRoleCapabilities(
+    {
+      id: 'demo-principal',
+      email: 'demo@nexus-ai.sandbox',
+      display_name: 'Public Demo Evaluator',
+      role: 'DEMO',
+      is_active: true,
+      workspace_roles: {
+        'ws-demo-enterprise-mesh': 'VIEWER',
+        'ws-demo-finops-swarm': 'VIEWER',
+      },
+      session_jti: 'demo-1234',
+    },
+    'ws-demo-enterprise-mesh',
+  )
+  assert.equal(demoCap.globalRole, 'DEMO')
+  assert.equal(demoCap.isDemo, true)
+  assert.equal(demoCap.isAdmin, false)
+  assert.equal(demoCap.isActiveWorkspaceOwner, false)
+  assert.equal(demoCap.canWriteActiveWorkspace, false)
+  assert.equal(demoCap.canManageUsers, false)
+  assert.equal(demoCap.canManageMemberships, false)
+  assert.equal(demoCap.canRotateOwnPassword, false)
+  assert.equal(demoCap.canViewDiagnostics, false)
+  assert.equal(demoCap.assignedWorkspaceCount, 2)
 })
 
 test('summarizeUserLifecycleSafeguards blocks self-lockout and last-active-admin demotion', () => {
@@ -201,4 +230,15 @@ test('classifySystemHealthSummary clearly distinguishes not_configured vs unavai
   assert.equal(degradedRows.find((r) => r.id === 'database')?.statusText, 'SCHEMA_INCOMPATIBLE')
   assert.equal(degradedRows.find((r) => r.id === 'redis')?.tone, 'critical')
   assert.equal(degradedRows.find((r) => r.id === 'metrics')?.statusText, 'BLOCKED / DISABLED (404)')
+
+  const restrictedRows = classifySystemHealthSummary({
+    health,
+    readiness: sqliteReadiness,
+    readinessError: null,
+    metricsStatus: 'restricted',
+  })
+  const restrictedMetrics = restrictedRows.find((r) => r.id === 'metrics')
+  assert.equal(restrictedMetrics?.statusText, 'RESTRICTED (ADMIN ONLY)')
+  assert.equal(restrictedMetrics?.tone, 'neutral')
+  assert.match(restrictedMetrics?.detail ?? '', /ADMIN authentication/i)
 })

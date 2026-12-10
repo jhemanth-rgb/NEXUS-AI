@@ -30,6 +30,7 @@ import { StatusPill } from '../common/StatusPill'
 
 interface TopNavProps {
   currentUser: ApiAuthenticatedUser | null
+  isDemo?: boolean
   canWriteWorkspace: boolean
   onSignOut: () => void
   pageTitle: string
@@ -56,6 +57,7 @@ interface TopNavProps {
 
 export function TopNav({
   currentUser,
+  isDemo = false,
   canWriteWorkspace,
   onSignOut,
   pageTitle,
@@ -87,10 +89,10 @@ export function TopNav({
   return (
     <header className="no-print sticky top-0 z-20 flex min-h-16 flex-wrap xl:flex-nowrap xl:h-16 shrink-0 items-center justify-between gap-x-2 gap-y-2 border-b border-[#1E2B52]/90 bg-[#060B18]/92 px-3 py-2 xl:py-0 backdrop-blur-xl">
       {/* Left: Page Title & Workspace Selector */}
-      <div className="flex w-full items-center gap-2 min-w-0 flex-wrap sm:flex-nowrap xl:w-auto xl:flex-1">
-        <div className="min-w-0 shrink-0">
-          <div className="flex items-center gap-2">
-            <h1 className="whitespace-nowrap font-display text-[13px] xl:text-sm font-bold tracking-[0.05em] text-[#EAF0FF] uppercase">
+      <div className="flex w-full items-center gap-2 min-w-0 flex-wrap sm:flex-nowrap xl:w-auto xl:flex-1 xl:overflow-hidden">
+        <div className="min-w-0 max-w-full shrink sm:shrink-0">
+          <div className="flex min-w-0 items-center gap-2">
+            <h1 className="truncate sm:whitespace-nowrap font-display text-[13px] xl:text-sm font-bold tracking-[0.05em] text-[#EAF0FF] uppercase">
               {pageTitle}
             </h1>
             <span className="hidden 2xl:inline-flex shrink-0 items-center rounded border border-[#10B981]/45 bg-[#10B981]/12 px-1.5 py-0.5 font-mono text-[9px] tracking-[0.1em] text-[#34D399]">
@@ -103,14 +105,14 @@ export function TopNav({
         </div>
 
         {/* Workspace Selector */}
-        <div className="relative flex items-center min-w-0 max-w-full shrink-0">
+        <div className="relative flex items-center min-w-0 flex-1 max-w-[290px] xl:max-w-[240px] 2xl:max-w-[330px]">
           <Layers className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 shrink-0 text-[#22E4FF]" />
           <select
             aria-label="Select workspace"
             value={workspaceId}
             disabled={isLoadingWorkspace && workspaces.length === 0}
             onChange={(e) => onWorkspaceChange(e.target.value)}
-            className="w-full max-w-[290px] xl:max-w-[285px] 2xl:max-w-[330px] truncate appearance-none rounded-md border border-[#1E2B52] bg-[#0A1022] py-1.5 pr-6 pl-7 font-sans text-xs font-medium text-[#EAF0FF] transition hover:border-[#2F6BFF] focus:border-[#22E4FF] focus:outline-none disabled:opacity-60"
+            className="w-full truncate appearance-none rounded-md border border-[#1E2B52] bg-[#0A1022] py-1.5 pr-6 pl-7 font-sans text-xs font-medium text-[#EAF0FF] transition hover:border-[#2F6BFF] focus:border-[#22E4FF] focus:outline-none disabled:opacity-60"
           >
             {workspaces.length === 0 ? (
               <option value={workspaceId} className="bg-[#0A1022] text-[#EAF0FF]">
@@ -129,9 +131,9 @@ export function TopNav({
       </div>
 
       {/* Center/Right Controls */}
-      <div className="flex w-full items-center justify-end flex-wrap gap-1.5 shrink-0 xl:w-auto xl:flex-nowrap">
+      <div className="flex w-full min-w-0 items-center justify-between sm:justify-end flex-wrap gap-1.5 xl:w-auto xl:shrink-0 xl:flex-nowrap">
         {/* Search */}
-        <div className="relative flex items-center">
+        <div className="relative flex min-w-0 flex-1 sm:flex-none items-center">
           <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-[#AAB6D6]/75" />
           <input
             type="text"
@@ -139,7 +141,7 @@ export function TopNav({
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="Search..."
             aria-label="Search agents, incidents, and defense layers"
-            className="w-24 xl:w-28 2xl:w-48 rounded-md border border-[#1E2B52] bg-[#0A1022]/95 py-1.5 pr-6 pl-7 text-xs text-[#EAF0FF] placeholder-[#AAB6D6]/55 transition focus:border-[#22E4FF]/80 focus:shadow-[0_0_12px_rgba(34,228,255,0.18)] focus:outline-none"
+            className="w-full min-w-0 sm:w-24 xl:w-28 2xl:w-48 rounded-md border border-[#1E2B52] bg-[#0A1022]/95 py-1.5 pr-6 pl-7 text-xs text-[#EAF0FF] placeholder-[#AAB6D6]/55 transition focus:border-[#22E4FF]/80 focus:shadow-[0_0_12px_rgba(34,228,255,0.18)] focus:outline-none"
           />
           {searchQuery && (
             <button
@@ -235,13 +237,19 @@ export function TopNav({
           )}
         </button>
 
-        {/* Run WhatIf Simulation (Backend Counterfactual) */}
+        {/* Run WhatIf Simulation / Stateless Demo Preview */}
         <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={onRunSimulation}
-            disabled={isRunningWhatIf || !canWriteWorkspace}
-            title={!canWriteWorkspace ? 'Read-only VIEWER role cannot execute counterfactual simulations' : undefined}
+            disabled={isRunningWhatIf || (!canWriteWorkspace && !isDemo)}
+            title={
+              isDemo
+                ? 'Run stateless WhatIf preview on synthetic demo workspace (not persisted)'
+                : !canWriteWorkspace
+                  ? 'Read-only VIEWER role cannot execute counterfactual simulations'
+                  : undefined
+            }
             className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1.5 font-display text-[11px] font-semibold tracking-[0.07em] uppercase transition disabled:cursor-not-allowed disabled:opacity-45 ${
               isRunningWhatIf
                 ? 'cursor-wait border-[#C026D3]/60 bg-[#C026D3]/20 text-[#F0ABFC] shadow-[0_0_18px_rgba(192,38,211,0.3)]'
@@ -255,6 +263,11 @@ export function TopNav({
             )}
             {isRunningWhatIf ? (
               <span className="hidden sm:inline">Simulating...</span>
+            ) : isDemo ? (
+              <>
+                <span className="hidden 2xl:inline">Preview WhatIf</span>
+                <span className="hidden sm:inline 2xl:hidden">Preview</span>
+              </>
             ) : (
               <>
                 <span className="hidden 2xl:inline">Run Simulation</span>
@@ -263,12 +276,20 @@ export function TopNav({
             )}
           </button>
 
-          {activeSimulation && !isRunningWhatIf && canWriteWorkspace && (
+          {activeSimulation && !isRunningWhatIf && (canWriteWorkspace || isDemo) && (
             <button
               type="button"
               onClick={onResetSimulation}
-              title="Clear active WhatIf simulation"
-              aria-label="Clear active WhatIf simulation"
+              title={
+                isDemo
+                  ? 'Clear in-session WhatIf preview'
+                  : 'Clear active WhatIf simulation'
+              }
+              aria-label={
+                isDemo
+                  ? 'Clear in-session WhatIf preview'
+                  : 'Clear active WhatIf simulation'
+              }
               className="flex h-8 w-8 items-center justify-center rounded-md border border-[#1E2B52] bg-[#0A1022] text-[#AAB6D6] transition hover:border-[#22E4FF]/60 hover:text-[#22E4FF]"
             >
               <RotateCcw className="h-3.5 w-3.5" />
@@ -337,6 +358,11 @@ export function TopNav({
 
         {/* Operator Identity & Logout */}
         <div className="flex items-center gap-2 rounded-md border border-[#1E2B52] bg-[#0A1022] px-2 py-1">
+          {isDemo && (
+            <span className="rounded border border-[#8B5CF6]/65 bg-[#8B5CF6]/20 px-1.5 py-0.5 font-mono text-[9px] font-bold tracking-[0.08em] text-[#DDD6FE] uppercase">
+              DEMO MODE
+            </span>
+          )}
           <div className="flex h-7 w-7 items-center justify-center rounded-full border border-[#8B5CF6]/60 bg-gradient-to-br from-[#2F6BFF]/40 to-[#C026D3]/40 font-display text-[11px] font-bold text-[#EAF0FF] uppercase">
             {(currentUser?.display_name ?? 'OP').slice(0, 2)}
           </div>
@@ -352,8 +378,8 @@ export function TopNav({
           <button
             type="button"
             onClick={onSignOut}
-            title="Sign out"
-            aria-label="Sign out"
+            title={isDemo ? 'Exit Demo Session' : 'Sign out'}
+            aria-label={isDemo ? 'Exit Demo Session' : 'Sign out'}
             className="flex h-7 w-7 items-center justify-center rounded border border-[#1E2B52] bg-[#060B18] text-[#AAB6D6] transition hover:border-[#FF4D6A]/60 hover:text-[#FF8FA3]"
           >
             <LogOut className="h-3.5 w-3.5" />

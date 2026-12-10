@@ -17,6 +17,7 @@ interface PrivacyAndSimulationPanelsProps {
   isScanningShadowLeak: boolean
   isRunningWhatIf: boolean
   canWriteWorkspace: boolean
+  isDemo?: boolean
   onRunShadowLeakScan: () => Promise<void>
   onSelectScenario: (scenarioId: string) => void
   onRunSimulation: () => Promise<void>
@@ -34,6 +35,7 @@ export function PrivacyAndSimulationPanels({
   isScanningShadowLeak,
   isRunningWhatIf,
   canWriteWorkspace,
+  isDemo = false,
   onRunShadowLeakScan,
   onSelectScenario,
   onRunSimulation,
@@ -61,6 +63,7 @@ export function PrivacyAndSimulationPanels({
         isLoading={isLoading}
         isRunningWhatIf={isRunningWhatIf}
         canWriteWorkspace={canWriteWorkspace}
+        isDemo={isDemo}
         onSelectScenario={onSelectScenario}
         onRunSimulation={onRunSimulation}
         onClearSimulation={onClearSimulation}

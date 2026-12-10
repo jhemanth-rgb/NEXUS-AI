@@ -10,11 +10,13 @@ import type {
 export interface RoleCapabilitySummary {
   globalRole: ApiUserRole
   isAdmin: boolean
+  isDemo: boolean
   isActiveWorkspaceOwner: boolean
   canWriteActiveWorkspace: boolean
   canManageUsers: boolean
   canManageMemberships: boolean
   canRotateOwnPassword: boolean
+  canViewDiagnostics: boolean
   assignedWorkspaceCount: number
   summaryText: string
 }
@@ -45,24 +47,30 @@ export function getRoleCapabilities(
     return {
       globalRole: 'VIEWER',
       isAdmin: false,
+      isDemo: false,
       isActiveWorkspaceOwner: false,
       canWriteActiveWorkspace: false,
       canManageUsers: false,
       canManageMemberships: false,
       canRotateOwnPassword: false,
+      canViewDiagnostics: false,
       assignedWorkspaceCount: 0,
       summaryText: 'Unauthenticated operator session.',
     }
   }
 
-  const isAdmin = user.role === 'ADMIN'
+  const isDemo = user.role === 'DEMO'
+  const isAdmin = !isDemo && user.role === 'ADMIN'
   const activeWsRole = user.workspace_roles?.[activeWorkspaceId]
-  const isActiveWorkspaceOwner = activeWsRole === 'OWNER'
-  const canWriteActiveWorkspace = isAdmin || isActiveWorkspaceOwner
+  const isActiveWorkspaceOwner = !isDemo && activeWsRole === 'OWNER'
+  const canWriteActiveWorkspace = !isDemo && (isAdmin || isActiveWorkspaceOwner)
   const assignedWorkspaceCount = Object.keys(user.workspace_roles ?? {}).length
 
   let summaryText: string
-  if (isAdmin) {
+  if (isDemo) {
+    summaryText =
+      'Public Demo Mode (DEMO · READ-ONLY SANDBOX): Scoped strictly to isolated synthetic workspaces (ws-demo-*). Read telemetry, topology, ShadowLeak, Risk, Reports, Research Lab, and stateless WhatIf previews; persistent mutations, password rotation, user administration, and internal diagnostics are disabled server-side.'
+  } else if (isAdmin) {
     summaryText =
       'Global Administrator (ADMIN): Full read/write authority across all workspaces, user lifecycle management, and workspace RBAC assignments.'
   } else if (isActiveWorkspaceOwner) {
@@ -75,11 +83,13 @@ export function getRoleCapabilities(
   return {
     globalRole: user.role,
     isAdmin,
+    isDemo,
     isActiveWorkspaceOwner,
     canWriteActiveWorkspace,
     canManageUsers: isAdmin,
     canManageMemberships: isAdmin,
-    canRotateOwnPassword: user.is_active,
+    canRotateOwnPassword: user.is_active && !isDemo,
+    canViewDiagnostics: !isDemo,
     assignedWorkspaceCount,
     summaryText,
   }
@@ -298,6 +308,14 @@ export function classifySystemHealthSummary(params: {
       statusText: 'EXPOSED (200)',
       tone: 'healthy',
       detail: 'Backend Prometheus scrape endpoint is enabled. External Prometheus/Grafana/Alertmanager containers are not queried through the FastAPI JSON API.',
+    }
+  } else if (metricsStatus === 'restricted') {
+    metricsRow = {
+      id: 'metrics',
+      label: 'Prometheus Metrics Endpoint (/metrics)',
+      statusText: 'RESTRICTED (ADMIN ONLY)',
+      tone: 'neutral',
+      detail: 'Prometheus /metrics requires ADMIN authentication while public demo mode is enabled; internal Prometheus scrapes remain active on the private network.',
     }
   } else if (metricsStatus === 'disabled') {
     metricsRow = {

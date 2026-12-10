@@ -53,6 +53,7 @@ interface AdversarialTestingPageProps {
   workspaces: ApiWorkspaceSummaryItem[]
   timeRange: ApiTimeRange
   canWriteWorkspace: boolean
+  isDemo?: boolean
   connectionStatus: BackendConnectionStatus
   architecture: ApiArchitectureSchema | null
   overview: ApiWorkspaceOverviewResponse | null
@@ -100,6 +101,7 @@ export function AdversarialTestingPage({
   workspaces,
   timeRange,
   canWriteWorkspace,
+  isDemo = false,
   connectionStatus,
   architecture,
   overview,
@@ -254,8 +256,9 @@ export function AdversarialTestingPage({
     })
   }
 
+  const canSimulate = canWriteWorkspace || isDemo
   const handleRunSimulatedStress = async (probe: AdversarialProbeSpec) => {
-    if (!canWriteWorkspace || isRunningWhatIf) return
+    if (!canSimulate || isRunningWhatIf) return
     setActionBanner(null)
     const sim = await onRunSimulation(
       probe.mappedScenarioId ?? undefined,
@@ -409,7 +412,9 @@ export function AdversarialTestingPage({
             probes never create OBSERVED telemetry).
           </span>
         </div>
-        {!canWriteWorkspace && <StatusPill label="READ-ONLY (VIEWER)" tone="neutral" />}
+        {!canWriteWorkspace && (
+          <StatusPill label={isDemo ? 'DEMO · READ-ONLY' : 'READ-ONLY (VIEWER)'} tone="neutral" />
+        )}
       </div>
 
       {actionBanner && (
@@ -711,11 +716,13 @@ export function AdversarialTestingPage({
 
                     <button
                       type="button"
-                      disabled={!canWriteWorkspace || isRunningWhatIf || !selectedProbe.mappedScenarioId}
+                      disabled={!canSimulate || isRunningWhatIf || !selectedProbe.mappedScenarioId}
                       title={
-                        !canWriteWorkspace
-                          ? 'Read-only VIEWER role cannot execute counterfactual stress tests'
-                          : undefined
+                        isDemo
+                          ? 'Run stateless WhatIf preview stress test (non-persisting)'
+                          : !canWriteWorkspace
+                            ? 'Read-only VIEWER role cannot execute counterfactual stress tests'
+                            : undefined
                       }
                       onClick={() => {
                         void handleRunSimulatedStress(selectedProbe)
@@ -724,15 +731,17 @@ export function AdversarialTestingPage({
                     >
                       {isRunningWhatIf ? (
                         <Sparkles className="h-3.5 w-3.5 animate-spin" />
-                      ) : !canWriteWorkspace ? (
+                      ) : !canSimulate ? (
                         <Lock className="h-3.5 w-3.5" />
                       ) : (
                         <FlaskConical className="h-3.5 w-3.5" />
                       )}
-                      Run Counterfactual Stress (SIMULATED)
+                      {isDemo
+                        ? 'Preview Counterfactual Stress (SIMULATED)'
+                        : 'Run Counterfactual Stress (SIMULATED)'}
                     </button>
 
-                    {activeSimulation && canWriteWorkspace && (
+                    {activeSimulation && canSimulate && (
                       <button
                         type="button"
                         disabled={isRunningWhatIf}

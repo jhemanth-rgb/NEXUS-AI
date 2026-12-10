@@ -37,6 +37,7 @@ interface WhatIfPageProps {
   workspaceId: string
   workspaces: ApiWorkspaceSummaryItem[]
   canWriteWorkspace: boolean
+  isDemo?: boolean
   connectionStatus: BackendConnectionStatus
   architecture: ApiArchitectureSchema | null
   overview: ApiWorkspaceOverviewResponse | null
@@ -60,6 +61,7 @@ export function WhatIfPage({
   workspaceId,
   workspaces,
   canWriteWorkspace,
+  isDemo = false,
   connectionStatus,
   architecture,
   overview,
@@ -84,6 +86,7 @@ export function WhatIfPage({
   const [actionError, setActionError] = useState<string | null>(null)
   const [mitigationBusyTarget, setMitigationBusyTarget] = useState<string | null>(null)
 
+  const canSimulate = canWriteWorkspace || isDemo
   const activeSimulation = overview?.active_simulation ?? null
   const effectiveAnalysis = overview?.effective_analysis ?? savedAnalysis
   const quarantinedIds = overview?.quarantined_node_ids ?? []
@@ -155,7 +158,7 @@ export function WhatIfPage({
   }
 
   const handleExecuteSimulation = async () => {
-    if (!canWriteWorkspace || isRunningWhatIf || mitigationBusyTarget || !activeScenario) return
+    if (!canSimulate || isRunningWhatIf || mitigationBusyTarget || !activeScenario) return
     setActionError(null)
     const sim = await onRunSimulation(
       activeScenario.id,
@@ -169,9 +172,11 @@ export function WhatIfPage({
     }
     recordSimulationToHistory(
       sim,
-      sim.quarantined_nodes_applied.length > 0
-        ? `Quarantined at execution: ${sim.quarantined_nodes_applied.join(', ')}`
-        : 'Unmitigated baseline state (no quarantine applied)',
+      isDemo
+        ? 'Stateless Demo Preview (SIMULATED · non-persisting)'
+        : sim.quarantined_nodes_applied.length > 0
+          ? `Quarantined at execution: ${sim.quarantined_nodes_applied.join(', ')}`
+          : 'Unmitigated baseline state (no quarantine applied)',
     )
   }
 
@@ -275,7 +280,9 @@ export function WhatIfPage({
             <strong>{workspaceMeta?.name ?? workspaceId}</strong>
           </span>
           <span className="font-mono text-[11px] text-[#AAB6D6]">
-            · All simulation deltas are hypothetical NetworkX graph models (not live attacks).
+            {isDemo
+              ? '· Demo Mode uses stateless WhatIf Previews (POST /whatif/preview; hypothetical only, nothing persisted to database).'
+              : '· All simulation deltas are hypothetical NetworkX graph models (not live attacks).'}
           </span>
         </div>
         <div className="flex items-center gap-2 font-mono text-[10px] text-[#AAB6D6]">
@@ -377,7 +384,7 @@ export function WhatIfPage({
 
       {/* Main Row: Configuration Sidebar + Blast Radius Interactive Graph */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-        <div className="xl:col-span-4">
+        <div className="min-w-0 xl:col-span-4">
           <CyberPanel
             title="Scenario Configuration"
             subtitle="Select scenario template, target component (target_node_id) & execute counterfactual engine"
@@ -509,34 +516,38 @@ export function WhatIfPage({
                     disabled={
                       isRunningWhatIf ||
                       mitigationBusyTarget !== null ||
-                      !canWriteWorkspace ||
+                      !canSimulate ||
                       !activeScenario
                     }
                     title={
-                      !canWriteWorkspace
-                        ? 'Read-only VIEWER role cannot execute counterfactual simulations'
-                        : undefined
+                      isDemo
+                        ? 'Execute stateless counterfactual preview on synthetic demo workspace'
+                        : !canWriteWorkspace
+                          ? 'Read-only VIEWER role cannot execute counterfactual simulations'
+                          : undefined
                     }
                     onClick={() => {
                       void handleExecuteSimulation()
                     }}
-                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#22E4FF]/65 bg-[#22E4FF]/15 px-3 py-2 font-display text-[11px] font-semibold tracking-[0.08em] text-[#22E4FF] uppercase transition hover:bg-[#22E4FF]/25 disabled:cursor-not-allowed disabled:opacity-45"
+                    className="inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#22E4FF]/65 bg-[#22E4FF]/15 px-3 py-2 text-center font-display text-[11px] font-semibold leading-tight tracking-[0.06em] text-[#22E4FF] uppercase transition hover:bg-[#22E4FF]/25 disabled:cursor-not-allowed disabled:opacity-45"
                   >
                     {isRunningWhatIf ? (
                       <Sparkles className="h-3.5 w-3.5 animate-spin" />
-                    ) : !canWriteWorkspace ? (
+                    ) : !canSimulate ? (
                       <Lock className="h-3.5 w-3.5" />
                     ) : (
                       <Play className="h-3.5 w-3.5" />
                     )}
                     {isRunningWhatIf
                       ? 'Simulating...'
-                      : !canWriteWorkspace
-                        ? 'Read-Only (VIEWER)'
-                        : 'Execute WhatIf Simulation'}
+                      : isDemo
+                        ? 'Preview WhatIf (Stateless)'
+                        : !canWriteWorkspace
+                          ? 'Read-Only (VIEWER)'
+                          : 'Execute WhatIf Simulation'}
                   </button>
 
-                  {activeSimulation && canWriteWorkspace && (
+                  {activeSimulation && canSimulate && (
                     <button
                       type="button"
                       disabled={isRunningWhatIf || mitigationBusyTarget !== null}
@@ -556,7 +567,7 @@ export function WhatIfPage({
           </CyberPanel>
         </div>
 
-        <div className="xl:col-span-8">
+        <div className="min-w-0 xl:col-span-8">
           <WhatIfBlastGraph
             architecture={architecture}
             analysis={effectiveAnalysis}

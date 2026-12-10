@@ -6,6 +6,7 @@ import type {
   ApiDefenseLayerItem,
   ApiDefenseLayersResponse,
   ApiDefenseLayerUpdateRequest,
+  ApiDemoStatusResponse,
   ApiHealthResponse,
   ApiIncidentItemResponse,
   ApiIncidentsResponse,
@@ -145,7 +146,10 @@ async function requestJson<T>(
   externalSignal?.addEventListener('abort', forwardAbort, { once: true })
 
   try {
-    const token = getStoredAccessToken()
+    const token =
+      path === '/api/v1/auth/login' || path === '/api/v1/auth/demo'
+        ? null
+        : getStoredAccessToken()
     const authHeader: Record<string, string> = token
       ? { Authorization: `Bearer ${token}` }
       : {}
@@ -172,7 +176,11 @@ async function requestJson<T>(
         parsed,
         `Backend request failed with HTTP ${response.status}.`,
       )
-      if (response.status === 401 && path !== '/api/v1/auth/login') {
+      if (
+        response.status === 401 &&
+        path !== '/api/v1/auth/login' &&
+        path !== '/api/v1/auth/demo'
+      ) {
         notifyAuthExpired(message)
       }
       throw new NexusApiError(message, response.status, false)
@@ -213,6 +221,20 @@ export async function loginUser(
   const res = await requestJson<ApiTokenResponse>(
     '/api/v1/auth/login',
     { method: 'POST', body: JSON.stringify({ email, password }) },
+    signal,
+  )
+  setStoredAccessToken(res.access_token)
+  return res
+}
+
+export function fetchDemoStatus(signal?: AbortSignal): Promise<ApiDemoStatusResponse> {
+  return requestJson<ApiDemoStatusResponse>('/api/v1/auth/demo', { method: 'GET' }, signal)
+}
+
+export async function startDemoSession(signal?: AbortSignal): Promise<ApiTokenResponse> {
+  const res = await requestJson<ApiTokenResponse>(
+    '/api/v1/auth/demo',
+    { method: 'POST' },
     signal,
   )
   setStoredAccessToken(res.access_token)
@@ -323,8 +345,13 @@ export async function fetchReadiness(signal?: AbortSignal): Promise<ApiReadiness
     else signal.addEventListener('abort', forwardAbort, { once: true })
   }
   try {
+    const token = getStoredAccessToken()
+    const authHeaders: Record<string, string> = token
+      ? { Authorization: `Bearer ${token}` }
+      : {}
     const res = await fetch(`${API_BASE_URL}/api/v1/health/ready`, {
       method: 'GET',
+      headers: authHeaders,
       signal: controller.signal,
     })
     const payload = (await res.json().catch(() => null)) as ApiReadinessResponse | null
@@ -337,7 +364,11 @@ export async function fetchReadiness(signal?: AbortSignal): Promise<ApiReadiness
       return payload
     }
     throw new NexusApiError(
-      'Backend readiness endpoint returned an unexpected payload.',
+      extractSafeErrorMessage(
+        res.status,
+        payload,
+        'Backend readiness endpoint returned an unexpected payload.',
+      ),
       res.status,
       false,
     )
@@ -365,11 +396,17 @@ export async function fetchMetricsEndpointStatus(
     else signal.addEventListener('abort', forwardAbort, { once: true })
   }
   try {
+    const token = getStoredAccessToken()
+    const authHeaders: Record<string, string> = token
+      ? { Authorization: `Bearer ${token}` }
+      : {}
     const res = await fetch(`${API_BASE_URL}/metrics`, {
       method: 'GET',
+      headers: authHeaders,
       signal: controller.signal,
     })
     if (res.ok) return 'active'
+    if (res.status === 401 || res.status === 403) return 'restricted'
     if (res.status === 404) return 'disabled'
     return 'unavailable'
   } catch {
@@ -622,6 +659,18 @@ export function runWhatIfSimulation(
 ): Promise<ApiWhatIfSimulationResponse> {
   return requestJson<ApiWhatIfSimulationResponse>(
     `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/whatif/run`,
+    { method: 'POST', body: JSON.stringify(payload) },
+    signal,
+  )
+}
+
+export function previewWhatIfSimulation(
+  workspaceId: string,
+  payload: ApiWhatIfRunRequest,
+  signal?: AbortSignal,
+): Promise<ApiWhatIfSimulationResponse> {
+  return requestJson<ApiWhatIfSimulationResponse>(
+    `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/whatif/preview`,
     { method: 'POST', body: JSON.stringify(payload) },
     signal,
   )
